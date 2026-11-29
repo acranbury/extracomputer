@@ -155,7 +155,7 @@ function fctSetPhase(p)
 
 function renderPhase(p)
 {
-    var t = "Round " + gTurnCounter;
+    var t = tableLabel("round") + " " + gTurnCounter;
     var ph;
     switch(p)
     {
@@ -226,7 +226,10 @@ function fctPickPlayer(Faction)
 function fctCloseSpeaker(checkpoint = true)
 {
     if( fctGetPhase() == PHASE_STRATEGY) fctInitStrategyPhase();
-    else if(fctGetPhase() == PHASE_AGENDA) fctCallPlayerVote();
+    else if (fctGetPhase() === PHASE_AGENDA && !gAgendaVoting) {
+        gVotingPlayer = 255;
+        fctCallPlayerVote();
+    }
 
     renderSpeaker();
     if (checkpoint) fctSaveGame();
@@ -281,6 +284,7 @@ function fctInitStrategyPhase()
     gNaaluStrategy = 255;
     gbEndOfStrategyPhase = false;
     gCurrentPlayerTimer = 0;
+    gTurnSample = performance.now();
     renderStrategyPhase();
 }
 
@@ -374,10 +378,8 @@ function fctStrategyFrame (evt)
         /* Set class name */
         evt.className += "Selected";
 
+        creditTableTurn(gActivePlayer);
         gPlayerChooseCount++;
-
-        gPlayerData[gActivePlayer][PLAYER_CLOCK] += gCurrentPlayerTimer;
-        gCurrentPlayerTimer = 0;
 
         if (
             /* All players got 1 strategy (5 or more players) */
@@ -629,6 +631,7 @@ function fctInitActionPhase()
     renderActionQueue();
     gActivePlayer = strategyList.findIndex(card => card[STRATEGY_PLAYER] < gSetupNbPlayer) - 1;
     gCurrentPlayerTimer = 0;
+    gTurnSample = performance.now();
 }
 
 // The first card in initiative order represents the seat, including initiative zero.
@@ -689,6 +692,7 @@ function fctSetActionButtons(ply)
     {
         clActionButton[i].disabled = false;
         clActionButton[i].classList.remove("clActionActive");
+        clActionButton[i].setAttribute("aria-pressed", "false");
     }
 
     var secondStrat;
@@ -751,6 +755,7 @@ function fctActionTxt()
 
 function FctAction(el)
 {
+    if (gTablePaused || el.disabled) return;
     el.classList.toggle("clActionActive");
     renderActionSelection();
     fctSaveGame();
@@ -790,6 +795,9 @@ function renderActionSelection()
     else
         document.getElementById("idActionEnd").disabled = true;
 
+    for (const button of document.getElementsByClassName("clActionButton"))
+        button.setAttribute("aria-pressed", String(button.classList.contains("clActionActive")));
+
     /* Update nb actions */
     fctActionTxt();
 }
@@ -797,6 +805,8 @@ function renderActionSelection()
 function fctResolveAction()
 {
     if (gTablePaused || !document.getElementsByClassName("clActionActive").length) return;
+    const seat = strategyList[gActivePlayer][STRATEGY_PLAYER];
+    creditTableTurn(seat);
     fctLockSpeaker();
     const second = fctGetSecondStrat(gActivePlayer);
     const selected = id => document.getElementById(id).classList.contains("clActionActive");
@@ -811,10 +821,6 @@ function fctResolveAction()
     if (selected("idActionPass") && cards.every(index => strategyList[index][STRATEGY_STATUS] === STRATEGY_PLAYED)) {
         for (const index of cards) strategyList[index][STRATEGY_STATUS] = STRATEGY_PASSED;
     }
-
-    /* Save player timer */
-    gPlayerData[strategyList[gActivePlayer][STRATEGY_PLAYER]][PLAYER_CLOCK] += gCurrentPlayerTimer;
-    gCurrentPlayerTimer = 0;
 
     FctNextPlayerAction();
 }

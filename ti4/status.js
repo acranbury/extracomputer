@@ -10,7 +10,7 @@ function vpInit()
     for(idx = 0; idx < clVPPlayerCase.length; idx++)
     {
         if(idx < gSetupNbPlayer)
-            clVPPlayerCase[idx].style.display = "inline-table";
+            clVPPlayerCase[idx].style.display = "";
         else
             clVPPlayerCase[idx].style.display = "none";
     }
@@ -18,6 +18,10 @@ function vpInit()
     var clVPFactionIcon = document.getElementsByClassName("clVPFactionIcon");
     for( i=0; i<gSetupNbPlayer ; i++)
     {
+        const faction = getPlayerFaction(i, FACTION_NAME);
+        clVPPlayerCase[i].querySelector(".clVPFactionName").textContent = faction;
+        const total = clVPPlayerCase[i].querySelector(".clVPCount");
+        total.setAttribute("aria-label", faction + " · " + total.textContent + " VP · " + tableLabel("history"));
         clVPPlayerCase[i].style.borderColor = playerColorList[gPlayerData[i][PLAYER_COLOR]];
         clVPFactionIcon[i].style.backgroundImage = 'url('+factionList[gPlayerData[i][PLAYER_FACTION]][FACTION_ICON]+')';
     }
@@ -27,22 +31,16 @@ function vpInit()
 
 function fctVPEdit(el, edit)
 {
-    /* Get index */
-    var nodes = document.querySelectorAll(".clVPButton");
-    var nodes2 = document.querySelectorAll(".clVPPlayerCase");
-    var index = [].indexOf.call(nodes, el);
-    
-    if(index >= 0)
-        index = Math.floor((index)/2);
-    else
-        index = [].indexOf.call(nodes2, el);
+    const player = el.closest(".clVPPlayerCase");
+    const index = [...document.getElementsByClassName("clVPPlayerCase")].indexOf(player);
+    if (index < 0 || index >= gSetupNbPlayer) return;
 
     /* Update value */
     var clVPCount = document.getElementsByClassName("clVPCount");
     var newValue = clVPCount[index].textContent*1 + (edit*1);
 
-    if (index < 0 || index >= gSetupNbPlayer || newValue < 0) return;
-    recordScore(index, Number(edit), "Score adjustment");
+    if (newValue < 0) return;
+    recordScore(index, Number(edit), tableLabel("adjustment"));
     updateTrackedScore(index);
 }
 
@@ -68,6 +66,7 @@ function fctInfluInit()
 
 function fctStatusPhase()
 {  
+    gCurrentPlayerTimer = 0;
     gStatusStep = 0;
     fctSetPhase(PHASE_STATUS);
     renderStatusPhase();
@@ -100,6 +99,7 @@ function renderStatusPhase()
 
 function fctStatusNext()
 {
+    if (gTablePaused) return;
     if (!gRestoring && !tableRecords.reveals.includes(gTurnCounter)) {
         const panel = document.getElementById("idTracking");
         panel.open = true;
@@ -172,6 +172,7 @@ function fctCustodian(i)
 
 function fctEndGame()
 {
+    if (gTablePaused) return;
     var i;
     var rank = [0,1,2,3,4,5,6,7];
     var rk=0;

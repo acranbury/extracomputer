@@ -42,11 +42,18 @@ function renderTableRecords()
     });
 
     const history = panel.querySelector("#idScoreHistory");
+    const filter = document.getElementById("idScoreHistorySeat");
+    const previous = filter.value;
+    filter.replaceChildren(new Option(tableLabel("allSeats"), ""));
+    for (const seat of select.options) filter.add(new Option(seat.text, seat.value));
+    filter.value = previous && Number(previous) < gSetupNbPlayer ? previous : "";
+
     history.replaceChildren();
     tableRecords.scores.forEach((score, index) => {
+        if (filter.value !== "" && score.seat !== Number(filter.value)) return;
         const item = document.createElement("li");
         item.textContent = `${getPlayerFaction(score.seat, FACTION_NAME)} · ` +
-            (score.round ? `Round ${score.round} · ` : "") + `${score.name} · ${score.points} VP `;
+            (score.round ? `${tableLabel("round")} ${score.round} · ` : "") + `${score.name} · ${score.points} VP `;
         const reverse = document.createElement("button");
         reverse.type = "button";
         reverse.textContent = "Remove";
@@ -63,7 +70,9 @@ function updateTrackedScore(seat)
 {
     const points = tableRecords.scores.filter(score => score.seat === seat)
         .reduce((sum, score) => sum + score.points, 0);
-    document.getElementsByClassName("clVPCount")[seat].textContent = points.pad(2);
+    const total = document.getElementsByClassName("clVPCount")[seat];
+    total.textContent = points.pad(2);
+    total.setAttribute("aria-label", getPlayerFaction(seat, FACTION_NAME) + " · " + points + " VP · " + tableLabel("history"));
     const target = Number(document.getElementById("idOptionVPWin").value);
     document.getElementById("idEndButton").style.display =
         [...document.getElementsByClassName("clVPCount")].some(label => Number(label.textContent) >= target)

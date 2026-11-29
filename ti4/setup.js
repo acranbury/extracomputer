@@ -49,7 +49,7 @@ function fctStartScreen(entry)
 
         fctLoadGame(recovery.fields);
 
-        document.getElementsByClassName("header")[0].style.display = "flex";
+        document.getElementsByClassName("header")[0].style.display = gVPBarStyle;
         document.getElementsByClassName("clNavBar")[0].style.display = "flex";
     }
     else if ( (entry == '_fr') || (entry == '_en') || (entry == '_de') || (entry == '_ru') || (entry == "_sp") || (entry == "_cn") || (entry == "_pl"))
@@ -99,6 +99,7 @@ function fctSwitchLang(l)
     }
 
     /* reload variable */
+    document.documentElement.lang = ["en", "fr", "de", "ru", "es", "zh", "pl"][gLang];
     FACTION_NAME = FACTION_NAME_EN + gLang;
     STRATEGY_NAME = STRATEGY_NAME_EN + gLang;
 
@@ -188,6 +189,13 @@ function fctSwitchLang(l)
     /* idAbstain */
     document.getElementById("idAbstain").textContent = gWord[W_ABSTAIN][gLang];
 
+    document.querySelectorAll("[data-table-label]").forEach(element => {
+        element.textContent = tableLabel(element.dataset.tableLabel);
+    });
+    document.getElementById("idScoreHistorySeat").setAttribute("aria-label", tableLabel("history"));
+    document.getElementById("idContinueButton").disabled = !fctCheckSavedData();
+    document.getElementById("idDecisionReset").setAttribute("aria-label", tableLabel("resetDecision"));
+    renderTableHeader();
     fctSaveItem("gLang", l);
 }
 
@@ -492,7 +500,7 @@ function fctNext(s)
 
         document.getElementsByClassName("header")[0].style.display = gVPBarStyle;
         //document.getElementsByClassName("tab")[0].style.display = "block";
-        document.getElementsByClassName("clNavBar")[0].style.display = "block";
+        document.getElementsByClassName("clNavBar")[0].style.display = "flex";
 
         restoreTableRecords(null, () => 0);
         document.getElementById("idTracking").hidden = false;

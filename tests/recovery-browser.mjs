@@ -1,6 +1,7 @@
 // Start Chromium with a disposable profile and --remote-debugging-port=9222.
 // Run with Node 22 or newer: node tests/recovery-browser.mjs 9222
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
 const port = process.argv[2] ?? 9222;
 const appUrl = new URL('../extracomputer.html', import.meta.url).href;
 const target = await (await fetch('http://127.0.0.1:' + port + '/json/new?about:blank', {
@@ -43,6 +44,7 @@ async function reload() {
 
 await send('Runtime.enable');
 await send('Page.enable');
+await send('Page.bringToFront');
 const makeFixture = (n, zero, phase=3) => `(() => {
  const count = ${n}, zero = ${zero}, phase = ${phase};
  const fields = { cVERSION:'700',gSetupNbPlayer:String(count),gActivePhase:String(phase),
@@ -146,7 +148,7 @@ assert.equal((await run(inspect)).current,0);
 console.log('fallback, malformed, missing field, unsupported version and legacy migration passed');
 await run(set(makeFixture(3,true)));
 await run(start);
-assert.equal(await run(`FctAction(document.getElementById('idActionS1')); document.getElementById('idSaveError').hidden`),true);
+assert.equal(await run(`toggleTablePause(); FctAction(document.getElementById('idActionS1')); toggleTablePause(); document.getElementById('idSaveError').hidden`),true);
 await reload(); await run(start);
 assert.equal(await run(`document.getElementById('idActionS1').classList.contains('clActionActive')`),true);
 assert.equal(await run('gCurrentPlayerTimer'),13);
@@ -170,7 +172,7 @@ console.log('pending action, resumed play, clock and interrupted primary write p
 
 await run(set(makeFixture(4,false,5)));
 await run(start);
-await run(`document.getElementById('idAgendaPageCheck').checked=false; fctNewAgenda(); FctNewVote('ForAgainst');`);
+await run(`toggleTablePause(); document.getElementById('idAgendaPageCheck').checked=false; fctNewAgenda(); FctNewVote('ForAgainst');`);
 assert.equal(await run('gVotingPlayer'),2);
 await run(`FctSelectVote(agendaFrames()[0]); FctKeypadInput(3); FctKeypadInput(255); FctSelectVote(agendaFrames()[1]); FctKeypadInput(2);`);
 assert.equal(await run('gVotingPlayer'),3);
@@ -183,9 +185,66 @@ assert.equal(await run('gVotingPlayer'),3);
 assert.equal(await run('gPlayerData[2][PLAYER_INFLUENCE]'),6);
 assert.equal(await run('gPlayerVotes[3].textContent'),'2');
 await run('FctKeypadInput(255)');
+assert.equal(await run('gVotingPlayer'),3);
+assert.equal(await run('gPlayerData[3][PLAYER_INFLUENCE]'),3);
+await run('toggleTablePause(); FctKeypadInput(255)');
 assert.equal(await run('gPlayerData[3][PLAYER_INFLUENCE]'),5);
 assert.equal(await run('gVotingPlayer'),0);
 console.log('pending agenda ballot, proposal options, current voter and influence passed');
+// Move the monotonic samples back to model a delayed background callback.
+const active = await run(`[gGameDuration, gDecisionTimer, gCurrentPlayerTimer]`);
+await run(`gClockSample -= 7200; gTurnSample -= 7200; fctOneSecond()`);
+assert.deepEqual(await run('[gGameDuration, gDecisionTimer, gCurrentPlayerTimer]'),
+    [active[0]+7, active[1]-7, active[2]+7]);
+await run(`gLastActivity = gGameDuration - 61; document.getElementById("idOptionInactivityTimer").value = 1; fctOneSecond()`);
+assert.equal(await run('document.getElementById("idInactivityModal").style.display'), 'block');
+await run(`toggleTablePause(); fctClose("idInactivityModal"); fctClose("idModalStopAlert")`);
+const frozen = await run('[gGameDuration, gDecisionTimer, gCurrentPlayerTimer, gVotingPlayer]');
+await run(`gClockSample -= 600000; gTurnSample -= 600000; fctOneSecond(); FctSelectVote(agendaFrames()[0]); FctKeypadInput(255)`);
+assert.deepEqual(await run('[gGameDuration, gDecisionTimer, gCurrentPlayerTimer, gVotingPlayer]'), frozen);
+await reload();
+assert.match(await run('document.getElementById("idContinuePreview").textContent'), /Round 3.*Agenda Phase.*Seat 1.*Checkpoint/);
+await run(start);
+assert.equal(await run('gTablePaused && document.getElementById("idVotesTab").inert'), true);
+assert.deepEqual(await run('[gGameDuration, gDecisionTimer, gCurrentPlayerTimer, gVotingPlayer]'), frozen);
+await run(`toggleTablePause(); FctSelectVote(agendaFrames().at(-1)); FctKeypadInput(255); FctKeypadInput(255)`);
+assert.equal(await run('gVotingPlayer'),1);
+assert.equal(await run('gPlayerData[0][PLAYER_CLOCK]'), 11 + frozen[2]);
+await run(`FctSelectVote(agendaFrames().at(-1)); FctKeypadInput(255); FctKeypadInput(255)`);
+assert.equal(await run('gVotingPlayer'),255);
+assert.equal(await run('document.getElementById("idTableActive").textContent'), '—');
+console.log('delayed clock, inactivity dismissal, pause checkpoint and single vote credit passed');
+
+await run(set(makeFixture(4,false)));
+await run(start);
+for (const [width,height] of [[360,800],[1366,768],[1920,1080]]) {
+    await send('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:false});
+    await run('new Promise(requestAnimationFrame)');
+    assert.equal(await run('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0);
+    assert.equal(await run('getComputedStyle(document.querySelector(".clNavBar")).position'), 'sticky');
+    assert.ok(await run('document.getElementById("idTableActive").textContent !== "—"'));
+    assert.ok(await run('document.getElementById("idVP3").querySelector(".clPassed").checkVisibility()'));
+    if (process.env.EC_LAYOUT_SCREENSHOTS) {
+        const {data} = await send('Page.captureScreenshot', {format:'png'});
+        await writeFile(process.env.EC_LAYOUT_SCREENSHOTS + '/' + width + '.png', Buffer.from(data, 'base64'));
+    }
+}
+await run(`document.querySelector("#idVP0 button:last-child").click(); document.querySelector("#idVP0 .clVPCount").click()`);
+assert.equal(await run('document.activeElement.id'), 'idScoreHistoryTitle');
+assert.match(await run('document.getElementById("idScoreHistory").textContent'), /Score adjustment.*1 VP/);
+await run(`document.querySelector("#idVP0 button:first-child").click()`);
+assert.equal(await run('document.querySelector("#idVP0 .clVPCount").textContent'), '00');
+await run(`document.querySelector("[data-table-label=laws]").focus()`);
+assert.equal(await run(`getComputedStyle(document.activeElement).outlineStyle`), 'solid');
+await send('Input.dispatchKeyEvent', {type:'keyDown',key:'Enter',code:'Enter',text:'\r',windowsVirtualKeyCode:13});
+await send('Input.dispatchKeyEvent', {type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+assert.ok(await run('document.getElementById("idLawReference").open && document.querySelector("#idLawReference li") !== null'));
+await run(`document.getElementById("idLawReference").close()`);
+for (const [lang, label] of [['_fr','Reprendre'],['_de','Tisch fortsetzen'],['_ru','Продолжить'],['_sp','Reanudar mesa'],['_cn','继续游戏'],['_pl','Wznów grę']]) {
+    await run(`fctSwitchLang(${JSON.stringify(lang)})`);
+    assert.equal(await run('document.getElementById("idPauseTable").textContent'), label);
+}
+console.log('phone, laptop and TV layouts, score controls, history focus and law reference passed');
 assert.deepEqual(errors.filter(Boolean), []);
 ws.close();
 await fetch("http://127.0.0.1:" + port + "/json/close/" + target.id);

@@ -126,6 +126,26 @@ function getRecovery()
 
 function reportRecovery(recovery)
 {
+    const preview = document.getElementById("idContinuePreview");
+    const fields = recovery.fields ?? recovery.legacy?.fields;
+    preview.hidden = !fields;
+    if (fields) {
+        const phase = Number(fields.gActivePhase);
+        const pending = JSON.parse(fields.pending ?? "null");
+        let seat;
+        if (phase === PHASE_ACTION) seat = fields["strategyList" + fields.gActivePlayer + STRATEGY_PLAYER];
+        else if (phase === PHASE_STRATEGY && !pending?.panels.includes("idSetSpeaker")) seat = fields.gActivePlayer;
+        else if (phase === PHASE_AGENDA && pending?.agenda?.voting && !pending.agenda.done) seat = pending.agenda.voter;
+        const faction = factionList[fields["gPlayerData" + seat + PLAYER_FACTION]]?.[FACTION_NAME];
+        const date = new Date(Number(fields.checkpointAt));
+        const timestamp = Number.isNaN(date.getTime()) ? "" : date.toLocaleString(document.documentElement.lang);
+        preview.textContent = [
+            tableLabel("round") + " " + fields.gTurnCounter,
+            tablePhaseName(phase),
+            tableLabel("seat") + " " + (faction ? (Number(seat) + 1) + " · " + faction : "—"),
+            tableLabel("checkpoint") + " " + (timestamp || fctTransformTime(Number(fields.gGameDuration)))
+        ].join(" · ");
+    }
     const message = document.getElementById("idNoContinue");
     message.textContent = recovery.error ?? "";
     message.style.display = recovery.error ? "block" : "none";
@@ -287,7 +307,7 @@ function saveAgenda()
     const frames = agendaFrames();
     return {
         detailed: document.getElementById("idAgendaPageCheck").checked,
-        voting: document.getElementById("idVotesTab").style.display === "block",
+        voting: gAgendaVoting,
         voter: gVotingPlayer,
         done: document.getElementById("idAgendaNext").style.display === "block",
         confirm: document.getElementById("idKeyConfirm").style.visibility === "visible",
@@ -331,12 +351,13 @@ function renderAgendaSave(state)
     document.getElementById("idAgendaVotePage").classList.toggle("clDisplayNone", detailed);
     document.getElementById("idAgendaIdx").textContent =
         gWord[gAgendaStep === 1 ? W_FIRST_AGENDA : W_SECOND_AGENDA][gLang];
-    openTab("noButton", state?.voting ? "idVotesTab" : "idAgendaTab");
+    gAgendaVoting = state?.voting ?? false;
+    openTab("noButton", gAgendaVoting ? "idVotesTab" : "idAgendaTab");
 
     const frames = agendaFrames();
     fctHighlightVote(null);
     gPlayerVotes.fill(VOTE_KO);
-    gVotingPlayer = state?.voter ?? 255;
+    gVotingPlayer = state?.done ? 255 : state?.voter ?? 255;
     document.getElementById("idAgendaNext").style.display = state?.done ? "block" : "none";
     document.getElementById("idPlayerToVote").textContent = state?.done || gVotingPlayer === 255 ?
         gWord[W_END_VOTE][gLang] : getPlayerFaction(gVotingPlayer, FACTION_NAME) + gWord[W_CAST_VOTE][gLang];
