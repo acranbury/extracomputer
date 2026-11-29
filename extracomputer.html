@@ -107,6 +107,7 @@
                 <span class="_cn">开始新游戏</span>
                 <span class="_pl">Nowa gra</span>
             </button>
+            <p id="idContinuePreview" hidden></p>
             <p id="idNoContinue" role="status"></p>
             <button id="idLegacyExport" type="button" onclick="exportLegacySave()" hidden>Export original legacy save</button>
             <form id="idLegacyRecovery" hidden>
@@ -118,7 +119,7 @@
                 <button type="submit">Migrate and continue</button>
                 <button type="button" onclick="this.form.hidden = true">Cancel</button>
             </form>
-            <button id="idContinueButton" class="clStartButton" onclick="fctStartScreen('continue')">
+            <button id="idContinueButton" class="clStartButton" aria-describedby="idContinuePreview" onclick="fctStartScreen('continue')">
                 <span class="_en">Continue game</span>
                 <span class="_fr">Continuer partie</span>
                 <span class="_de">Partie fortsetzen</span>
@@ -484,108 +485,141 @@
     <!-- --------------------------------------------- -->
     <!-- HEADER : VICTORY POINTS -->
     <!-- --------------------------------------------- -->
+    <header class="clNavBar">
+      <div class="clClkBar clNavItem">
+        <div class="clClk">
+          <span id="idGameDuration" class= "clTime" >0</span>
+          <button type="button" id="idPauseTable" onclick="toggleTablePause()">Pause table</button>
+          <span id="idTablePaused" role="status" hidden>Table paused</span>
+          <span id="idSaveError" role="alert" hidden>Could not save this game</span>
+          <button type="button" class="progress" id="idDecisionReset" onclick="fctDecision(); fctOneSecond()">
+            <span id="idDecisionTimer" class="progress-bar" style="width:70%"></span>
+            <span id="idDecisionValue" class="progressValue">70</span>
+          </button>
+        </div>
+      </div>
+      <div class="clTableState">
+        <strong id="idPhaseFrame"></strong>
+        <span><span data-table-label="active"></span> <strong id="idTableActive">—</strong></span>
+        <span><span data-table-label="next"></span> <strong id="idTableNext">—</strong></span>
+        <span><span data-table-label="elapsed"></span> <strong id="idTableElapsed">0:00</strong></span>
+      </div>
+      <div class="clTableLinks">
+        <button type="button" data-table-label="objectives" onclick="openTableRecords()"></button>
+        <button type="button" data-table-label="laws" onclick="openLawReference()"></button>
+      </div>
+      <details class="clNavItem clAbout" id="idAboutTabButton"><summary data-table-label="menu"></summary>
+        <div class="clTableMenu">
+          <button type="button" data-table-label="options" onclick="this.closest('details').open = false; showOptionPanel()"></button>
+          <button type="button" onclick="FctAbout('infoFAQ')"><span class="_en">F.A.Q</span><span class="_fr">F.A.Q</span><span class="_de">F.A.Q</span><span class="_ru">Часто задаваемые вопросы</span><span class="_sp">F.A.Q</span><span class="_cn">F.A.Q</span><span class="_pl">F.A.Q</span></button>
+          <button type="button" onclick="FctAbout('infoAbout')"><span class="_en">About</span><span class="_fr">A propos</span><span class="_de">Über</span><span class="_ru">О приложении</span><span class="_sp">Acerca de</span><span class="_cn">关于</span><span class="_pl">O aplikacji</span></button>
+          <button type="button" onclick="FctAbout('infoChangeLog')"><span class="_en">Changelog</span><span class="_fr">Versions</span><span class="_de">Änderungen</span><span class="_ru">Список изменений</span><span class="_sp">Versión</span><span class="_cn">版本</span><span class="_pl">Changelog</span></button>
+          <button type="button" data-table-label="contact" onclick="parent.open('http://extraboard.net/contact/')"></button>
+        </div>
+      </details>
+    </header>
+
+    <dialog id="idLawReference" aria-labelledby="idLawTitle">
+        <h2 id="idLawTitle" data-table-label="laws"></h2>
+        <form method="dialog"><button data-table-label="close"></button></form>
+        <ul></ul>
+    </dialog>
+
     <div id="idVPMeter" class="header">
 
-        <span id="idVP0" class="clVPPlayerCase" onclick="fctVPEdit(this, 1)">
-            <label class="clVPFactionIcon"><label class="clVPFactionName">Sol</label></label>
-            <label class="clVPCount" type="text">00</label>
-            <!-- <span class="clVPButtons"> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, 1)">+</span> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, -1)">-</span> -->
-            <!-- </span> -->
-        </span>
+        <div id="idVP0" class="clVPPlayerCase">
+            <span class="clVPFactionIcon" aria-hidden="true"></span>
+            <span class="clVPFactionName"></span>
+            <span class="clPassed" data-table-label="passed" hidden></span>
+            <div class="clVPControls">
+                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
+                <button type="button" class="clVPCount" onclick="openScoreHistory(0)">00</button>
+                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
+            </div>
+        </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
-        <span id="idVP1" class="clVPPlayerCase" onclick="fctVPEdit(this, 1)">
-            <label class="clVPFactionIcon"><label class="clVPFactionName">Sol</label></label>
-            <label class="clVPCount" type="text">00</label>
-            <!-- <span class="clVPButtons"> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, 1)">+</span> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, -1)">-</span> -->
-            <!-- </span> -->
-        </span>
+        <div id="idVP1" class="clVPPlayerCase">
+            <span class="clVPFactionIcon" aria-hidden="true"></span>
+            <span class="clVPFactionName"></span>
+            <span class="clPassed" data-table-label="passed" hidden></span>
+            <div class="clVPControls">
+                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
+                <button type="button" class="clVPCount" onclick="openScoreHistory(1)">00</button>
+                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
+            </div>
+        </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
-        <span id="idVP2" class="clVPPlayerCase" onclick="fctVPEdit(this, 1)">
-            <label class="clVPFactionIcon"><label class="clVPFactionName">Sol</label></label>
-            <label class="clVPCount" type="text">00</label>
-            <!-- <span class="clVPButtons"> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, 1)">+</span> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, -1)">-</span> -->
-            <!-- </span> -->
-        </span>
+        <div id="idVP2" class="clVPPlayerCase">
+            <span class="clVPFactionIcon" aria-hidden="true"></span>
+            <span class="clVPFactionName"></span>
+            <span class="clPassed" data-table-label="passed" hidden></span>
+            <div class="clVPControls">
+                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
+                <button type="button" class="clVPCount" onclick="openScoreHistory(2)">00</button>
+                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
+            </div>
+        </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
-        <span id="idVP3" class="clVPPlayerCase" onclick="fctVPEdit(this, 1)">
-            <label class="clVPFactionIcon"><label class="clVPFactionName">Sol</label></label>
-            <label class="clVPCount" type="text">00</label>
-            <!-- <span class="clVPButtons"> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, 1)">+</span> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, -1)">-</span> -->
-            <!-- </span> -->
-        </span>
+        <div id="idVP3" class="clVPPlayerCase">
+            <span class="clVPFactionIcon" aria-hidden="true"></span>
+            <span class="clVPFactionName"></span>
+            <span class="clPassed" data-table-label="passed" hidden></span>
+            <div class="clVPControls">
+                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
+                <button type="button" class="clVPCount" onclick="openScoreHistory(3)">00</button>
+                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
+            </div>
+        </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
-        <span id="idVP4" class="clVPPlayerCase" onclick="fctVPEdit(this, 1)">
-            <label class="clVPFactionIcon"><label class="clVPFactionName">Sol</label></label>
-            <label class="clVPCount" type="text">00</label>
-            <!-- <span class="clVPButtons"> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, 1)">+</span> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, -1)">-</span> -->
-            <!-- </span> -->
-        </span>
+        <div id="idVP4" class="clVPPlayerCase">
+            <span class="clVPFactionIcon" aria-hidden="true"></span>
+            <span class="clVPFactionName"></span>
+            <span class="clPassed" data-table-label="passed" hidden></span>
+            <div class="clVPControls">
+                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
+                <button type="button" class="clVPCount" onclick="openScoreHistory(4)">00</button>
+                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
+            </div>
+        </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
-        <span id="idVP5" class="clVPPlayerCase" onclick="fctVPEdit(this, 1)">
-            <label class="clVPFactionIcon"><label class="clVPFactionName">Sol</label></label>
-            <label class="clVPCount" type="text">00</label>
-            <!-- <span class="clVPButtons"> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, 1)">+</span> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, -1)">-</span> -->
-            <!-- </span> -->
-        </span>
+        <div id="idVP5" class="clVPPlayerCase">
+            <span class="clVPFactionIcon" aria-hidden="true"></span>
+            <span class="clVPFactionName"></span>
+            <span class="clPassed" data-table-label="passed" hidden></span>
+            <div class="clVPControls">
+                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
+                <button type="button" class="clVPCount" onclick="openScoreHistory(5)">00</button>
+                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
+            </div>
+        </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
-        <span id="idVP6" class="clVPPlayerCase" onclick="fctVPEdit(this, 1)">
-            <label class="clVPFactionIcon"><label class="clVPFactionName">Sol</label></label>
-            <label class="clVPCount" type="text">00</label>
-            <!-- <span class="clVPButtons"> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, 1)">+</span> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, -1)">-</span> -->
-            <!-- </span> -->
-        </span>
+        <div id="idVP6" class="clVPPlayerCase">
+            <span class="clVPFactionIcon" aria-hidden="true"></span>
+            <span class="clVPFactionName"></span>
+            <span class="clPassed" data-table-label="passed" hidden></span>
+            <div class="clVPControls">
+                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
+                <button type="button" class="clVPCount" onclick="openScoreHistory(6)">00</button>
+                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
+            </div>
+        </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
-        <span id="idVP7" class="clVPPlayerCase" onclick="fctVPEdit(this, 1)">
-            <label class="clVPFactionIcon"><label class="clVPFactionName">Sol</label></label>
-            <label class="clVPCount" type="text">00</label>
-            <!-- <span class="clVPButtons"> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, 1)">+</span> -->
-                <!-- <span class="clVPButton" onclick="fctVPEdit(this, -1)">-</span> -->
-            <!-- </span> -->
-        </span>
+        <div id="idVP7" class="clVPPlayerCase">
+            <span class="clVPFactionIcon" aria-hidden="true"></span>
+            <span class="clVPFactionName"></span>
+            <span class="clPassed" data-table-label="passed" hidden></span>
+            <div class="clVPControls">
+                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
+                <button type="button" class="clVPCount" onclick="openScoreHistory(7)">00</button>
+                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
+            </div>
+        </div>
     </div>
 
     <!-- --------------------------------------------- -->
     <!-- NAV MENU -->
     <!-- --------------------------------------------- -->
-    <div class="clNavBar">
-      <div class="clClkBar clNavItem">
-        <span class="clClk ">
-          <span id="idGameDuration" class= "clTime" >0</span>
-          <button type="button" id="idPauseTable" onclick="toggleTablePause()">Pause table</button>
-          <span id="idTablePaused" role="status" hidden>Table paused</span>
-          <span id="idSaveError" role="alert" hidden>Could not save this game</span>
-          <div class="progress" onclick="fctDecision()">
-            <div id="idDecisionTimer" class="progress-bar" role="progressbar" style="width:70%"></div>
-            <div id="idDecisionValue" class= "progressValue">70</div>
-          </div>
-        </span>
-      </div>
-      <span id="idPhaseFrame"  class="clPhase clNavItem">Loading...</span>
-      <span class="clNavItem clAbout dropdown" id="idAboutTabButton" onmouseover="resetSubMenu('idAboutMenu')">
-        <div  id="idAboutMenu" class="dropdown-content">
-          <a onclick="showOptionPanel()">Options</a>
-          <a onclick="FctAbout('infoFAQ')"><span class="_en">F.A.Q</span><span class="_fr">F.A.Q</span><span class="_de">F.A.Q</span><span class="_ru">Часто задаваемые вопросы</span><span class="_sp">F.A.Q</span><span class="_cn">F.A.Q</span><span class="_pl">F.A.Q</span></a>
-          <a onclick="FctAbout('infoAbout')"><span class="_en">About</span><span class="_fr">A propos</span><span class="_de">Über</span><span class="_ru">О приложении</span><span class="_sp">Acerca de</span><span class="_cn">关于</span><span class="_pl">O aplikacji</span></a>
-          <a onclick="FctAbout('infoChangeLog')"><span class="_en">Changelog</span><span class="_fr">Versions</span><span class="_de">Änderungen</span><span class="_ru">Список изменений</span><span class="_sp">Versión</span><span class="_cn">版本</span><span class="_pl">Changelog</span></a>
-          <a onclick="parent.open('http://extraboard.net/contact/')">Contact</a>
-        </div>
-      </span>
-    </div>
+
 
     <!-- --------------------------------------------- -->
     <!-- STRATEGY TRACKER TAB -->
@@ -858,7 +892,7 @@
     <!-- STATUS TAB -->
     <!-- --------------------------------------------- -->
     <details id="idTracking" hidden>
-        <summary>Objectives and score history</summary>
+        <summary data-table-label="objectives"></summary>
         <div id="idRevealPrompt" hidden>
             Draw the next public objective from the physical deck and record it below.
             <button type="button" onclick="completeObjectiveReveal()">Skip reveal</button>
@@ -877,6 +911,8 @@
             <button>Record score</button>
         </form>
         <p id="idTrackingMessage" role="status"></p>
+        <h3 id="idScoreHistoryTitle" tabindex="-1" data-table-label="history"></h3>
+        <select id="idScoreHistorySeat" onchange="renderTableRecords()"></select>
         <ul id="idScoreHistory"></ul>
     </details>
 
@@ -1505,13 +1541,13 @@
         <br/>
         <div class="classVoteInterface">
             <span id="idInfluenceVote" class="classNumKey"><span class="_en">Influence:</span><span class="_fr">Influence:</span><span class="_de">Einfluss:</span><span class="_ru">Влияние:</span><span class="_sp">Influencia:</span><span class="_cn">影响力:</span><span class="_pl">Wpływ:</span></span>
-            <span class="classNumKey" onclick="FctKeypadInput(1)">+1</span>
-            <span class="classNumKey" onclick="FctKeypadInput(2)">+2</span>
-            <span class="classNumKey" onclick="FctKeypadInput(3)">+3</span>
-            <span class="classNumKey" onclick="FctKeypadInput(4)">+4</span>
-            <span class="classNumKey" onclick="FctKeypadInput(6)">+6</span>
-            <span class="classNumKey" onclick="FctKeypadInput(0)">=0</span>
-            <span id="idKeyConfirm" class="classNumKey" onclick="FctKeypadInput(255)"><span class="_en">Confirm</span><span class="_fr">Confirmer</span><span class="_de">Bestätigen</span><span class="_ru">Подтвердить</span><span class="_sp">Confirmar</span><span class="_cn">确认</span><span class="_pl">Zatwierdź</span></span>
+            <button type="button" class="classNumKey" onclick="FctKeypadInput(1)">+1</button>
+            <button type="button" class="classNumKey" onclick="FctKeypadInput(2)">+2</button>
+            <button type="button" class="classNumKey" onclick="FctKeypadInput(3)">+3</button>
+            <button type="button" class="classNumKey" onclick="FctKeypadInput(4)">+4</button>
+            <button type="button" class="classNumKey" onclick="FctKeypadInput(6)">+6</button>
+            <button type="button" class="classNumKey" onclick="FctKeypadInput(0)">=0</button>
+            <button type="button" id="idKeyConfirm" class="classNumKey" onclick="FctKeypadInput(255)"><span class="_en">Confirm</span><span class="_fr">Confirmer</span><span class="_de">Bestätigen</span><span class="_ru">Подтвердить</span><span class="_sp">Confirmar</span><span class="_cn">确认</span><span class="_pl">Zatwierdź</span></button>
         </div>
         <div class="classCenter">
             <button id="idAgendaNext" class="clMarginAutoOnly" onclick="fctAgendaNext()"><span class="_en">Next</span><span class="_fr">Suivant</span><span class="_de">Nächster</span><span class="_ru">Далее</span><span class="_sp">Siguiente</span><span class="_cn">继续</span><span class="_pl">Dalej</span></button>
@@ -2191,6 +2227,7 @@
     <script src="ti4/status.js"></script>
     <script src="ti4/votes.js"></script>
     <script src="ti4/tracking.js"></script>
+    <script src="ti4/table.js"></script>
     <script src="ti4/news.js"></script>
 </body>
 </html>

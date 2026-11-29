@@ -4,7 +4,8 @@ const cOFFLINE = 0;
 
 var gClockRun = 0;
 var gTablePaused = false;
-var gClockSample = Date.now();
+var gClockSample = performance.now();
+var gTurnSample = gClockSample;
 var gLastCheckpoint = 0;
 var gRestoring = false;
 var gSaveFields = null;
@@ -15,11 +16,13 @@ function toggleTablePause()
 {
     gTablePaused = !gTablePaused;
     fctClock(gTablePaused ? "off" : "on");
+    updatePauseControls();
     fctSaveGame();
     fctOneSecond();
 }
 var gGameDuration = 0;
 var gLastActivity = 0;
+var gIdleNoticeShown = false;
 var gCurrentPlayerTimer = 0;
 var gDecisionTimer = 10;
 
@@ -63,10 +66,6 @@ function pageInit()
     gClockRun = 0;
     window.setInterval(fctOneSecond, 1000);
 
-    /* Check saved data */
-    if(!fctCheckSavedData())
-      document.getElementById("idContinueButton").disabled = true;
-
     flexFont();
 
     // Language
@@ -94,6 +93,15 @@ function pageInit()
       fctDisplayAll("clOffline", "none");
     }
     fctDecision();
+    fctOneSecond();
+    for (const cell of document.querySelectorAll("#idStrategyTable td[onclick], .classVoteTable > tbody > tr > td[onclick]")) {
+        cell.tabIndex = 0;
+        cell.addEventListener("keydown", event => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            if (!gTablePaused) cell.click();
+        });
+    }
 }
 
 function fctStartMenu()
@@ -135,80 +143,67 @@ function indexInClass(node) {
 
 function fctClock(mode)
 {
-    if (mode == 'on' && gTablePaused) return;
-    if (gClockRun != 1 || mode == 'off') gClockSample = Date.now();
-    if (mode == 'toggle')
-    {
-        if (gClockRun == 1)
-            gClockRun = -1;
-        else
-            gClockRun = 1;
-    }
-    /* Force run */
-    else if (mode == 'on')
-        gClockRun = 1;
-    /* Force pause */
-    else if (mode == 'off')
-        gClockRun = -1;
+    if (mode === "on" && gTablePaused) return;
+    if (gClockRun === 1 && mode === "off") sampleTableClock();
+    if (gClockRun !== 1) gClockSample = gTurnSample = performance.now();
+    gClockRun = mode === "on" ? 1 : -1;
 
     /* Inactivity timer reset */
-    if(gClockRun == 1)
+    if (gClockRun === 1) {
         gLastActivity = gGameDuration;
+        gIdleNoticeShown = false;
+        document.getElementById("idInactivityModal").style.display = "none";
+        document.getElementById("idModalStopAlert").style.display = "none";
+    }
 }
 
 function fctDecision()
 {
-  gDecisionTimer = document.getElementById("idOptionDecisionTimer").value;
-  document.getElementById("idDecisionValue").textContent = gDecisionTimer;
+    if (gTablePaused) return;
+    sampleTableClock();
+    gDecisionTimer = Number(document.getElementById("idOptionDecisionTimer").value);
+}
+
+function sampleTableClock()
+{
+    if (gClockRun !== 1 || gRestoring) return;
+    const now = performance.now();
+    const turnElapsed = Math.floor((now - gTurnSample) / 1000);
+    if (tableActiveSeat() === undefined) gTurnSample = now;
+    else {
+        gTurnSample += turnElapsed * 1000;
+        gCurrentPlayerTimer += turnElapsed;
+    }
+    const elapsed = Math.floor((now - gClockSample) / 1000);
+    if (elapsed <= 0) return;
+    gClockSample += elapsed * 1000;
+    gGameDuration += elapsed;
+    const limit = Number(document.getElementById("idOptionDecisionTimer").value);
+    gDecisionTimer -= elapsed;
+    if (gDecisionTimer <= -3 && limit > 0) {
+        gDecisionTimer += Math.ceil((-2 - gDecisionTimer) / (limit + 3)) * (limit + 3);
+    }
+}
+
+function creditTableTurn(seat)
+{
+    sampleTableClock();
+    gPlayerData[seat][PLAYER_CLOCK] += gCurrentPlayerTimer;
+    gCurrentPlayerTimer = 0;
+    // The fractional second at the end of this turn belongs to this seat.
+    gTurnSample = performance.now();
 }
 
 function fctOneSecond()
 {
-  if(gClockRun == 1)
-  {
-    const elapsed = Math.max(0, Math.floor((Date.now() - gClockSample) / 1000));
-    gClockSample += elapsed * 1000;
-    gGameDuration += elapsed;
-    gCurrentPlayerTimer += elapsed;
-    gDecisionTimer -= elapsed;
-    if (gSetupNbPlayer > 0 && gGameDuration - gLastCheckpoint >= 5) {
-      gLastCheckpoint = gGameDuration;
-      fctSaveGame();
-    }
-
-    if(gDecisionTimer == 5)
-    {
-      document.getElementById("idDecisionValue").style.color = "red";
-    }
-    // Wait 4s as 0, then reset
-    else if(gDecisionTimer <= -3)
-    {
-      document.getElementById("idDecisionValue").style.color = "";
-      fctDecision();
-    }
-  }
-
-  var clock = fctTransformTime(gGameDuration);
-
-  if(gClockRun == 1 || gRestoring)
-  {
-    document.getElementById("idGameDuration").textContent = clock;
-
-    if(gDecisionTimer > 0)
-    {
-      document.getElementById("idDecisionValue").textContent = gDecisionTimer;
-      document.getElementById("idDecisionTimer").style.width= ((gDecisionTimer/document.getElementById("idOptionDecisionTimer").value)*100) + "%";
-    }
-    else
-    {
-      document.getElementById("idDecisionValue").textContent = "Decide !";
-    }
-  }
-  else
-    document.getElementById("idGameDuration").textContent = clock;
-
-  document.getElementById("idPauseTable").textContent = gClockRun == 1 ? "Pause table" : "Resume table";
-  document.getElementById("idTablePaused").hidden = gClockRun == 1;
+  sampleTableClock();
+  document.getElementById("idGameDuration").textContent = fctTransformTime(gGameDuration);
+  const decision = document.getElementById("idDecisionValue");
+  decision.textContent = gDecisionTimer > 0 ? gDecisionTimer : tableLabel("decide");
+  decision.style.color = gDecisionTimer <= 5 ? "red" : "";
+  const limit = Number(document.getElementById("idOptionDecisionTimer").value);
+  document.getElementById("idDecisionTimer").style.width = (limit > 0 ? Math.max(0, Math.min(100, gDecisionTimer / limit * 100)) : 0) + "%";
+  renderTableHeader();
 
   /* Toggle active player */
   var ph = fctGetPhase();
@@ -237,15 +232,14 @@ function fctOneSecond()
     gLastActivity = gGameDuration;
   }
 
-  /* Check inactivity */
-  if (gClockRun != 1) return;
-  if( (gGameDuration - gLastActivity) == (document.getElementById("idOptionInactivityTimer").value*60))
-    fctInactivity(1);
-  else if( (gGameDuration - gLastActivity) == (document.getElementById("idOptionInactivityTimer").value*60*2))
-  {
-    /* Increase timer to not loop call this function */
-    fctInactivity(2);
-  }
+  if (gClockRun !== 1) return;
+  const idle = gGameDuration - gLastActivity;
+  const threshold = Number(document.getElementById("idOptionInactivityTimer").value) * 60;
+  if (threshold > 0 && idle >= threshold * 2) fctInactivity(2);
+  else if (threshold > 0 && idle >= threshold && !gIdleNoticeShown) fctInactivity(1);
+  if (gClockRun !== 1) renderTableHeader();
+  if (gGameDuration - gLastCheckpoint >= 5 || gClockRun !== 1) fctSaveGame();
+
 }
 
 function fctTransformTime(t)
@@ -273,6 +267,7 @@ function fctCheckSavedData()
 function fctSaveGame()
 {
     if (gRestoring || gSetupNbPlayer < 1 || gSetupNbPlayer > 8) return;
+    sampleTableClock();
     gSaveFields = {};
     var i;
 
@@ -332,13 +327,18 @@ function fctSaveGame()
     gSaveFields = null;
     try {
         if (!validSaveFields(fields)) throw new Error("Invalid checkpoint");
-        const next = JSON.stringify({version: 1, fields});
         const current = localStorage.getItem(SAVE_KEY);
-        if (next !== current) {
-            if (checkpoint(SAVE_KEY).fields)
+        const previous = checkpoint(SAVE_KEY).fields;
+        if (previous?.checkpointAt) fields.checkpointAt = previous.checkpointAt;
+        if (JSON.stringify({version: 1, fields}) !== current) {
+            fields.checkpointAt = String(Date.now());
+            const next = JSON.stringify({version: 1, fields});
+            if (previous)
                 localStorage.setItem(SAVE_KEY + ".previous", current);
             localStorage.setItem(SAVE_KEY, next);
         }
+        gLastCheckpoint = gGameDuration;
+        renderTableHeader();
         document.getElementById("idSaveError").hidden = true;
     } catch {
         document.getElementById("idSaveError").hidden = false;
@@ -352,6 +352,9 @@ function fctSaveVP()
 
 function fctLoadGame(fields)
 {
+    gClockRun = -1;
+    document.getElementById("idInactivityModal").style.display = "none";
+    document.getElementById("idModalStopAlert").style.display = "none";
     gReadFields = fields;
     gRestoring = true;
     try {
@@ -360,6 +363,7 @@ function fctLoadGame(fields)
         gLastCheckpoint = gGameDuration;
         gTablePaused = true;
         fctClock("off");
+        updatePauseControls();
         fctOneSecond();
     } finally {
         gRestoring = false;
@@ -399,7 +403,11 @@ function restoreGame()
     fctInfluInit();
     var clVPCount = document.getElementsByClassName("clVPCount");
     for( i=0; i< gSetupNbPlayer; i++)
+    {
         clVPCount[i].textContent = (fctLoadItem("VP"+i)*1).pad(2);
+        clVPCount[i].setAttribute("aria-label", getPlayerFaction(i, FACTION_NAME) + " · " +
+            clVPCount[i].textContent + " VP · " + tableLabel("history"));
+    }
 
     restoreTableRecords(fctLoadItem("records"), fctLoadItem);
     document.getElementById("idTracking").hidden = false;
@@ -492,16 +500,18 @@ function fctLoadItem(i)
 function fctClose(id)
 {
     document.getElementById(id).style.display = "none";
-    if( (id == 'idModalStopAlert') || (id == 'idInactivityModal'))
+    if (id === 'idModalStopAlert')
         fctClock('on');
 }
 
 
 function fctInactivity(lvl)
 {
+    if (gTablePaused) return;
     document.getElementById("idInactivityValue1").textContent = document.getElementById("idOptionInactivityTimer").value;
     document.getElementById("idInactivityValue2").textContent = document.getElementById("idOptionInactivityTimer").value*2;
 
+    gIdleNoticeShown = true;
     if (lvl == 1)
         document.getElementById("idInactivityModal").style.display = "block";
     else
@@ -514,10 +524,8 @@ function fctInactivity(lvl)
 
 function FctAbout(tab)
 {
-    openTab(document.getElementById("idAboutTabButton"), tab);
-
-    /* Hide submenu */
-    document.getElementById("idAboutMenu").style.display = "none";
+    document.getElementById("idAboutTabButton").open = false;
+    openTab("noButton", tab);
 }
 
 function fctAboutBack()
@@ -527,7 +535,7 @@ function fctAboutBack()
         case PHASE_STRATEGY:
         case PHASE_ACTION : openTab('noButton', 'idTurnOrderTab'); break;
         case PHASE_STATUS : openTab('noButton', 'idStatusTab'); break;
-        case PHASE_AGENDA : openTab('noButton', 'idAgendaTab'); break;
+        case PHASE_AGENDA : openTab('noButton', gAgendaVoting ? 'idVotesTab' : 'idAgendaTab'); break;
         case PHASE_INIT : openTab('noButton', 'idTurnOrderTab'); break;
     }
 }

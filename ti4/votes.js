@@ -13,7 +13,8 @@ var gPlayerVotes = [
   [VOTE_KO],
 ];
 
-var gVotingPlayer = 0;
+var gVotingPlayer = 255;
+var gAgendaVoting = false;
 var gNewVoteElement;
 var gAgendaStep = 1;
 
@@ -102,12 +103,14 @@ window.onclick = function(event) {
 
 function fctNewAgenda()
 {
+    gAgendaVoting = false;
     gAgendaStep = 1;
     fctSetPhase(PHASE_AGENDA);
     
     if(document.getElementById("idAgendaPageCheck").checked == true)
     {
         // Show detailed voting page
+        gCurrentPlayerTimer = 0;
         document.getElementById("idAgendaStepPage").classList.remove("clDisplayNone");
         document.getElementById("idAgendaVotePage").classList.add("clDisplayNone");
         renderAgendaSave();
@@ -126,6 +129,7 @@ function fctPrepareAgenda(s)
 {
     var i;
     
+    gAgendaVoting = false;
     gAgendaStep = s;
     fctHighlightVote(null);
     for (const frame of agendaFrames()) {
@@ -137,6 +141,8 @@ function fctPrepareAgenda(s)
         gPlayerVotes[i] = VOTE_KO;
     
     gVotingPlayer = 255;
+    gCurrentPlayerTimer = 0;
+    document.getElementById("idAgendaNext").style.display = "none";
     
     document.getElementById("idPlayerToVote").textContent = gWord[W_END_VOTE][gLang];
 
@@ -159,8 +165,11 @@ function fctPrepareAgenda(s)
 
 function FctNewVote(voteType)
 {
+    if (gTablePaused) return;
     var i, idx;
 
+    gAgendaVoting = true;
+    gTurnSample = performance.now();
     fctLockSpeaker();
 
     /* open vote tab */
@@ -290,7 +299,7 @@ function FctSelectVote(evt)
     var idx, i;
     
     /* If already voted, detele previous */
-    if (gVotingPlayer >= gSetupNbPlayer) return;
+    if (gTablePaused || gVotingPlayer >= gSetupNbPlayer) return;
     if(gPlayerVotes[gVotingPlayer] != VOTE_KO)
     {
         var clVotePlayerLineFaction = document.getElementsByClassName("clVotePlayerLineFaction");
@@ -349,7 +358,7 @@ function FctSelectVote(evt)
     if( i < playerlist.length)
     {
         playerlist[i].childNodes[1].textContent = getPlayerFaction(gVotingPlayer,FACTION_SHORTNAME);
-        playerlist[i].childNodes[3].textContent = "??";
+        playerlist[i].childNodes[3].textContent = evt.querySelector("#idAbstain") ? "0" : "??";
         gPlayerVotes[gVotingPlayer] = playerlist[i].childNodes[3];
     }
 
@@ -365,7 +374,10 @@ function FctSelectVote(evt)
 
 function FctKeypadInput(input)
 {   
-    var output = gPlayerVotes[gVotingPlayer];
+    if (gTablePaused || gVotingPlayer >= gSetupNbPlayer) return;
+    const output = gPlayerVotes[gVotingPlayer];
+    if (output === VOTE_KO) return;
+    if (input === 255 && output.textContent === "??" && !output.classList.contains("clVotePlayerLineNoInfluence")) return;
  
     if(output.textContent == "??")
         output.textContent = 0;
@@ -377,6 +389,7 @@ function FctKeypadInput(input)
             fctSetInfluencePanel("ON", "visible", "hidden");
             break;
         case 255:
+            creditTableTurn(gVotingPlayer);
             gPlayerData[gVotingPlayer][PLAYER_INFLUENCE] += Number(output.textContent);
             fctCallPlayerVote();
             break;
@@ -440,8 +453,6 @@ function fctCallPlayerVote()
     
     fctSetInfluencePanel("", "hidden", "hidden");
     
-    if (gVotingPlayer !== 255) gPlayerData[gVotingPlayer][PLAYER_CLOCK] += gCurrentPlayerTimer;
-    gCurrentPlayerTimer = 0;
     /* check if all player voted */
     var i=0;
     
@@ -464,7 +475,8 @@ function fctCallPlayerVote()
     /* all player voted */
     else
     {
-        document.getElementById("idPlayerToVote").textContent = gWord[W_END_VOTE][gLang];;
+        gVotingPlayer = 255;
+        document.getElementById("idPlayerToVote").textContent = gWord[W_END_VOTE][gLang];
         
         renderVoteResult();
     }
@@ -526,6 +538,7 @@ function fctSetInfluencePanel(classMod, keysVisibility, ConfirmVisibility)
 
 function fctProposal(el, type)
 {
+    if (gTablePaused) return;
     var i;
     
     /* get proposal name */
@@ -565,6 +578,7 @@ function fctProposal(el, type)
 
 function fctAgendaNext()
 {
+    if (gTablePaused) return;
     if(gAgendaStep == 1)
         fctPrepareAgenda(2);
     else
@@ -573,6 +587,7 @@ function fctAgendaNext()
 
 function fctAgendaEnd()
 {
+    if (gTablePaused) return;
     openTab('noButton', 'idTurnOrderTab');
     fctNewTurn();
 }
