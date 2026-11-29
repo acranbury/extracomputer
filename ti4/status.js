@@ -41,23 +41,9 @@ function fctVPEdit(el, edit)
     var clVPCount = document.getElementsByClassName("clVPCount");
     var newValue = clVPCount[index].textContent*1 + (edit*1);
 
-    if(newValue > document.getElementById("idOptionVPWin").value)
-    {
-        newValue = 0;
-        clVPCount[index].textContent = newValue.pad(2);
-    }
-    else
-        clVPCount[index].textContent = newValue.pad(2);
-
-    // Show end button
-    document.getElementById("idEndButton").style.display = "";
-    for(i=0;i< clVPCount.length; i++)
-    {
-        if( (clVPCount[i].textContent)*1 == document.getElementById("idOptionVPWin").value)
-            document.getElementById("idEndButton").style.display = "block";
-    }
-
-    fctSaveVP(index, newValue);
+    if (index < 0 || index >= gSetupNbPlayer || newValue < 0) return;
+    recordScore(index, Number(edit), "Score adjustment");
+    updateTrackedScore(index);
 }
 
 function fctInfluInit()
@@ -91,6 +77,7 @@ function fctStatusPhase()
     document.getElementById("idStatus1").style.display = "block";
     document.getElementById("idStatus2").style.display = "none";
     gStatusStep = 0;
+    document.getElementById("idRevealPrompt").hidden = tableRecords.reveals.includes(gTurnCounter);
     
     /* Show faction initiative bar */
     var clFactionStatus = document.getElementsByClassName("clFactionStatus");
@@ -121,12 +108,17 @@ function fctStatusPhase()
                 clArrow3[i].style.display = "";
         }
     }
-    
-    
+    fctSaveGame();
 }
 
 function fctStatusNext()
 {
+    if (!gRestoring && !tableRecords.reveals.includes(gTurnCounter)) {
+        const panel = document.getElementById("idTracking");
+        panel.open = true;
+        panel.scrollIntoView({block: "nearest"});
+        return;
+    }
     document.getElementById("idStatus1").style.display = "none";
     
     if(gAgendaPhase == 1)
@@ -141,6 +133,7 @@ function fctStatusNext()
             /* Mecatol Rex page */
             document.getElementById("idStatus2").style.display = "block";
             gStatusStep++;
+            fctSaveGame();
         }
         else
         {

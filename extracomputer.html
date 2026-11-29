@@ -12,6 +12,7 @@
     <link href='https://fonts.googleapis.com/css?family=Electrolize' rel='stylesheet'>
     <link href='https://fonts.googleapis.com/css?family=Rationale' rel='stylesheet'>
     <link href="https://fonts.googleapis.com/css?family=Share+Tech+Mono" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="author" content="Stephane Demots">
     <meta charset="UTF-8">
     <meta http-equiv="Content-type" content="text/html; charset=UTF-8">
@@ -562,7 +563,10 @@
     <div class="clNavBar">
       <div class="clClkBar clNavItem">
         <span class="clClk ">
-          <span id="idGameDuration" class= "clTime" onclick="fctClock('toggle')">0</span>
+          <span id="idGameDuration" class= "clTime" >0</span>
+          <button type="button" id="idPauseTable" onclick="toggleTablePause()">Pause table</button>
+          <span id="idTablePaused" role="status" hidden>Table paused</span>
+          <span id="idSaveError" role="alert" hidden>Could not save this game</span>
           <div class="progress" onclick="fctDecision()">
             <div id="idDecisionTimer" class="progress-bar" role="progressbar" style="width:70%"></div>
             <div id="idDecisionValue" class= "progressValue">70</div>
@@ -851,6 +855,29 @@
     <!-- --------------------------------------------- -->
     <!-- STATUS TAB -->
     <!-- --------------------------------------------- -->
+    <details id="idTracking" hidden>
+        <summary>Objectives and score history</summary>
+        <div id="idRevealPrompt" hidden>
+            Draw the next public objective from the physical deck and record it below.
+            <button type="button" onclick="completeObjectiveReveal()">Skip reveal</button>
+        </div>
+        <form onsubmit="submitObjective(event)">
+            <label>Public objective <input name="card" required maxlength="120" oninput="this.setCustomValidity('')"></label>
+            <label>Stage <select name="stage"><option value="1">I</option><option value="2">II</option></select></label>
+            <button>Record revealed objective</button>
+        </form>
+        <ul id="idPublicObjectives"></ul>
+        <form onsubmit="submitTrackedScore(event)">
+            <label>Player <select name="seat" required></select></label>
+            <label>Objective <select name="objective"></select></label>
+            <label>Other source <input name="source" maxlength="120"></label>
+            <label>VP <input name="points" type="number" min="-99" max="99" value="1" required></label>
+            <button>Record score</button>
+        </form>
+        <p id="idTrackingMessage" role="status"></p>
+        <ul id="idScoreHistory"></ul>
+    </details>
+
     <div id="idStatusTab" class="tabcontent">
         <div id="idStatus1">
             <p class="clh3 clOrderTitle classCenter _en">Initiative order</p>
@@ -2160,6 +2187,7 @@
     <script src="ti4/strategies.js"></script>
     <script src="ti4/status.js"></script>
     <script src="ti4/votes.js"></script>
+    <script src="ti4/tracking.js"></script>
     <script src="ti4/news.js"></script>
 </body>
 </html>
