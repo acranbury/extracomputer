@@ -149,7 +149,7 @@ function fctPrepareAgenda(s)
     
     fctClock('on');
     fctSaveItem("gAgendaStep",gAgendaStep);
-    fctSaveItem("gGameDuration", gGameDuration);
+    fctSaveGame();
 }
 
 function FctNewVote(voteType)

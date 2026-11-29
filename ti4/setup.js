@@ -487,7 +487,8 @@ function fctNext(s)
         //document.getElementsByClassName("tab")[0].style.display = "block";
         document.getElementsByClassName("clNavBar")[0].style.display = "block";
 
-        fctSaveGame();
+        restoreTableRecords(null, () => 0);
+        document.getElementById("idTracking").hidden = false;
 
         vpInit();
         fctInfluInit();

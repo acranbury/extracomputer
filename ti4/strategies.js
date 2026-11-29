@@ -95,6 +95,8 @@ function loadTurnOrderPage()
     }
 
     /* Populate Speaker and Telepathic */
+    document.getElementById("idSpeakerPlayers").replaceChildren();
+    document.getElementById("idTelephaticPlayers").replaceChildren();
     var clSetPlayerFrame = document.getElementById("idGameTable").getElementsByClassName("classSetPlayerFrame");
     var clPlayerRaceName = document.getElementById("idGameTable").getElementsByClassName("classPlayerRaceName");
     for(i=0; i < clSetPlayerFrame.length; i++)
@@ -345,6 +347,7 @@ function fctInitStrategyPhase()
 // Click in Strategy Frame
 function fctStrategyFrame (evt)
 {
+    if (gTablePaused) return;
     var i;
 
     /* Strategy not selected */
@@ -426,6 +429,7 @@ function fctStrategyFrame (evt)
         /* nothing to do */
     }
 
+    fctSaveGame();
     fctClock('on');
 }
 
@@ -806,6 +810,7 @@ function FctAction(el)
 
 function fctResolveAction()
 {
+    if (gTablePaused) return;
     var i,a=0;
     var classStrategyNameText;
 
@@ -913,10 +918,10 @@ function FctNextPlayerAction()
             gActivePlayer = 0;
             gRoundCounter++;
         }
-    }while( ((strategyList[gActivePlayer][STRATEGY_STATUS] != STRATEGY_AVAILABLE)
-             && (strategyList[gActivePlayer][STRATEGY_STATUS] != STRATEGY_PLAYED)
-             && (SafeCounter < 10) )
-         || (strategyList[gActivePlayer][STRATEGY_PLAYER] >= 8));
+    }while( SafeCounter <= strategyList.length &&
+        ((strategyList[gActivePlayer][STRATEGY_STATUS] != STRATEGY_AVAILABLE &&
+          strategyList[gActivePlayer][STRATEGY_STATUS] != STRATEGY_PLAYED) ||
+          strategyList[gActivePlayer][STRATEGY_PLAYER] >= 8));
 
 
     /* Clear Red frame */
@@ -929,34 +934,9 @@ function FctNextPlayerAction()
         clLink[i].style.opacity = 0;
 
     /* Not all strategies were played */
-    if (SafeCounter < 10)
+    if (SafeCounter <= strategyList.length)
     {
-        /* Reset Highlighted strategy */
-        var classStrategyFrameCurrent = document.getElementsByClassName("classStrategyFrameCurrent");
-        if (classStrategyFrameCurrent.length > 0)
-            classStrategyFrameCurrent[0].className = classStrategyFrameCurrent[0].className.replace("Current", "Active");
-
-        /* Highlight strategy frame */
-        if(gActivePlayer != 0)
-            var classStrategyFrame = document.getElementById(strategyList[gActivePlayer][STRATEGY_NAME]);
-        else
-            var classStrategyFrame = document.getElementById("idNaaluFr");
-        classStrategyFrame.className = classStrategyFrame.className.replace("Active", "Current");
-
-        /* Update sentence */
-        document.getElementById("idPlayerToChoose").textContent = "";
-        document.getElementById("idFactionFocus").textContent = getPlayerFaction(strategyList[gActivePlayer][STRATEGY_PLAYER],FACTION_NAME);
-        document.getElementById("idFactionIcon").style.backgroundImage = 'url('+factionList[gPlayerData[strategyList[gActivePlayer][STRATEGY_PLAYER]][PLAYER_FACTION]][FACTION_ICON]+')';
-
-        var color = playerColorList[gPlayerData[strategyList[gActivePlayer][STRATEGY_PLAYER]][PLAYER_COLOR]];
-
-        clLink[gActivePlayer].style.opacity = 1;
-        clLink[gActivePlayer].style.backgroundColor = color;
-        document.getElementById("idPlayerFocus").style.borderColor = color;
-        document.getElementById("idFactoinClk").textContent = fctTransformTime(gPlayerData[strategyList[gActivePlayer][STRATEGY_PLAYER]][PLAYER_CLOCK]);
-
-        fctSetActionButtons(gActivePlayer);
-
+        renderActiveActionPlayer();
         fctSaveGame();
     }
     /* End of turn */
@@ -972,6 +952,37 @@ function FctNextPlayerAction()
     }
 
     fctClock('on');
+}
+
+function renderActiveActionPlayer()
+{
+    const clLink = document.getElementsByClassName("clLink");
+    /* Reset Highlighted strategy */
+    var classStrategyFrameCurrent = document.getElementsByClassName("classStrategyFrameCurrent");
+    if (classStrategyFrameCurrent.length > 0)
+        classStrategyFrameCurrent[0].className = classStrategyFrameCurrent[0].className.replace("Current", "Active");
+
+    /* Highlight strategy frame */
+    if(gActivePlayer != 0)
+        var classStrategyFrame = document.getElementById(strategyList[gActivePlayer][STRATEGY_NAME]);
+    else
+        var classStrategyFrame = document.getElementById("idNaaluFr");
+    classStrategyFrame.className = classStrategyFrame.className.replace("Active", "Current");
+
+    /* Update sentence */
+    document.getElementById("idPlayerToChoose").textContent = "";
+    document.getElementById("idFactionFocus").textContent = getPlayerFaction(strategyList[gActivePlayer][STRATEGY_PLAYER],FACTION_NAME);
+    document.getElementById("idFactionIcon").style.backgroundImage = 'url('+factionList[gPlayerData[strategyList[gActivePlayer][STRATEGY_PLAYER]][PLAYER_FACTION]][FACTION_ICON]+')';
+
+    var color = playerColorList[gPlayerData[strategyList[gActivePlayer][STRATEGY_PLAYER]][PLAYER_COLOR]];
+
+    clLink[gActivePlayer].style.opacity = 1;
+    clLink[gActivePlayer].style.backgroundColor = color;
+    document.getElementById("idPlayerFocus").style.borderColor = color;
+    document.getElementById("idFactoinClk").textContent = fctTransformTime(gPlayerData[strategyList[gActivePlayer][STRATEGY_PLAYER]][PLAYER_CLOCK]);
+
+    fctSetActionButtons(gActivePlayer);
+
 }
 
 function fctRstFrames()
