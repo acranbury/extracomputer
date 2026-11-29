@@ -86,12 +86,16 @@ function validSaveFields(fields, legacy = false)
     }
 
     try {
-        const {objectives, scores, reveals} = JSON.parse(fields.records);
+        const {objectives, scores, reveals, revealRequested} = JSON.parse(fields.records);
         if (!Array.isArray(objectives) || !Array.isArray(scores) || !Array.isArray(reveals) ||
-            !objectives.every(card => typeof card?.name === "string" && [1, 2].includes(card.stage)) ||
+            !objectives.every(card => typeof card?.name === "string" &&
+                ([1, 2].includes(card.stage) || (card.stage === 0 && typeof card.secret === "string")) &&
+                (card.id === undefined || (typeof card.id === "string" && card.id.length > 0))) ||
+            (revealRequested !== undefined && !savedInteger(revealRequested, 0)) ||
             !scores.every(score => Number.isInteger(score?.seat) && score.seat >= 0 && score.seat < count &&
                 Number.isSafeInteger(score.points) && typeof score.name === "string" &&
-                (score.objective === undefined || savedInteger(score.objective, 0, objectives.length - 1))) ||
+                (score.objective === undefined || savedInteger(score.objective, 0, objectives.length - 1) ||
+                    objectives.some(card => card.id === score.objective))) ||
             !reveals.every(round => Number.isSafeInteger(round) && round >= 0)) return false;
         return fields.pending === undefined || validPending(JSON.parse(fields.pending), count);
     } catch {

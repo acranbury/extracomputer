@@ -137,11 +137,7 @@ function fctNewTurn()
     gRoundCounter = 1;
     fctSetPhase(PHASE_STRATEGY);
 
-    /* Open Speaker window on First turn */
-    if(gTurnCounter == 1)
-        fctShowSpeaker(1, false);
-    else
-        fctShowSpeaker(2, false);
+    fctShowSpeaker(2, false);
     fctSaveGame();
 }
 

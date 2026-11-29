@@ -19,7 +19,7 @@ function vpInit()
     for( i=0; i<gSetupNbPlayer ; i++)
     {
         const faction = getPlayerFaction(i, FACTION_NAME);
-        clVPPlayerCase[i].querySelector(".clVPFactionName").textContent = faction;
+        clVPPlayerCase[i].querySelector(".clVPFactionIcon").title = faction;
         const total = clVPPlayerCase[i].querySelector(".clVPCount");
         total.setAttribute("aria-label", faction + " · " + total.textContent + " VP · " + tableLabel("history"));
         clVPPlayerCase[i].style.borderColor = playerColorList[gPlayerData[i][PLAYER_COLOR]];
@@ -27,21 +27,6 @@ function vpInit()
     }
     
     fctCustodian(0);
-}
-
-function fctVPEdit(el, edit)
-{
-    const player = el.closest(".clVPPlayerCase");
-    const index = [...document.getElementsByClassName("clVPPlayerCase")].indexOf(player);
-    if (index < 0 || index >= gSetupNbPlayer) return;
-
-    /* Update value */
-    var clVPCount = document.getElementsByClassName("clVPCount");
-    var newValue = clVPCount[index].textContent*1 + (edit*1);
-
-    if (newValue < 0) return;
-    recordScore(index, Number(edit), tableLabel("adjustment"));
-    updateTrackedScore(index);
 }
 
 function fctInfluInit()
@@ -75,35 +60,25 @@ function fctStatusPhase()
 
 function renderStatusPhase()
 {
-    const seen = new Set();
-    const frames = document.getElementsByClassName("clFactionStatus");
-    const arrows = document.getElementsByClassName("clArrow3");
     openTab('noButton', 'idStatusTab');
-    
     document.getElementById("idStatus1").style.display = gStatusStep === 0 ? "block" : "none";
     document.getElementById("idStatus2").style.display = gStatusStep === 1 ? "block" : "none";
-    document.getElementById("idRevealPrompt").hidden = tableRecords.reveals.includes(gTurnCounter);
+    renderObjectiveReveal();
+}
 
-    strategyList.forEach((card, index) => {
-        const seat = card[STRATEGY_PLAYER] % STRATEGY_SECONDPICK;
-        const visible = seat < gSetupNbPlayer && !seen.has(seat);
-        frames[index].style.display = visible ? "inline" : "none";
-        arrows[index].style.display = visible && seen.size ? "block" : "";
-        if (!visible) return;
-        seen.add(seat);
-        frames[index].style.borderColor = playerColorList[gPlayerData[seat][PLAYER_COLOR]];
-        frames[index].style.backgroundImage = 'url(' + getPlayerFaction(seat, FACTION_ICON) + ')';
-        frames[index].textContent = getPlayerFaction(seat, FACTION_SHORTNAME);
-    });
+function requestObjectiveReveal()
+{
+    if (gTablePaused || fctGetPhase() !== PHASE_STATUS || tableRecords.reveals.includes(gTurnCounter)) return;
+    tableRecords.revealRequested = gTurnCounter;
+    openObjectiveRevealDialog();
+    fctSaveGame();
 }
 
 function fctStatusNext()
 {
     if (gTablePaused) return;
     if (!gRestoring && !tableRecords.reveals.includes(gTurnCounter)) {
-        const panel = document.getElementById("idTracking");
-        panel.open = true;
-        panel.scrollIntoView({block: "nearest"});
+        requestObjectiveReveal();
         return;
     }
     document.getElementById("idStatus1").style.display = "none";

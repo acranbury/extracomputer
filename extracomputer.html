@@ -310,6 +310,7 @@
             <img id="idGalaxyAnim" class="clMarginAutoOnly" src="ti4/img/g1.png" alt="galaxy">
 
             <br/><br/><br/>
+            <button type="button" class="clStartButton" onclick="openTableRecords()">Record starting public objectives</button>
             <button id="idStartTurn1" class="clStartButton" onclick="fctNext(2)">
                 <span class="_en">Start First Round</span>
                 <span class="_fr">Commencer le premier Tour</span>
@@ -486,11 +487,11 @@
     <!-- HEADER : VICTORY POINTS -->
     <!-- --------------------------------------------- -->
     <header class="clNavBar">
+      <strong id="idTablePaused" role="status" data-table-label="paused" hidden></strong>
       <div class="clClkBar clNavItem">
         <div class="clClk">
           <span id="idGameDuration" class= "clTime" >0</span>
-          <button type="button" id="idPauseTable" onclick="toggleTablePause()">Pause table</button>
-          <span id="idTablePaused" role="status" hidden>Table paused</span>
+          <button type="button" id="idPauseTable" onclick="toggleTablePause()">Pause</button>
           <span id="idSaveError" role="alert" hidden>Could not save this game</span>
           <button type="button" class="progress" id="idDecisionReset" onclick="fctDecision(); fctOneSecond()">
             <span id="idDecisionTimer" class="progress-bar" style="width:70%"></span>
@@ -529,90 +530,50 @@
 
         <div id="idVP0" class="clVPPlayerCase">
             <span class="clVPFactionIcon" aria-hidden="true"></span>
-            <span class="clVPFactionName"></span>
             <span class="clPassed" data-table-label="passed" hidden></span>
-            <div class="clVPControls">
-                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
-                <button type="button" class="clVPCount" onclick="openScoreHistory(0)">00</button>
-                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
-            </div>
+            <button type="button" class="clVPCount" onclick="openScoreHistory(0)">00</button>
         </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
         <div id="idVP1" class="clVPPlayerCase">
             <span class="clVPFactionIcon" aria-hidden="true"></span>
-            <span class="clVPFactionName"></span>
             <span class="clPassed" data-table-label="passed" hidden></span>
-            <div class="clVPControls">
-                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
-                <button type="button" class="clVPCount" onclick="openScoreHistory(1)">00</button>
-                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
-            </div>
+            <button type="button" class="clVPCount" onclick="openScoreHistory(1)">00</button>
         </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
         <div id="idVP2" class="clVPPlayerCase">
             <span class="clVPFactionIcon" aria-hidden="true"></span>
-            <span class="clVPFactionName"></span>
             <span class="clPassed" data-table-label="passed" hidden></span>
-            <div class="clVPControls">
-                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
-                <button type="button" class="clVPCount" onclick="openScoreHistory(2)">00</button>
-                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
-            </div>
+            <button type="button" class="clVPCount" onclick="openScoreHistory(2)">00</button>
         </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
         <div id="idVP3" class="clVPPlayerCase">
             <span class="clVPFactionIcon" aria-hidden="true"></span>
-            <span class="clVPFactionName"></span>
             <span class="clPassed" data-table-label="passed" hidden></span>
-            <div class="clVPControls">
-                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
-                <button type="button" class="clVPCount" onclick="openScoreHistory(3)">00</button>
-                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
-            </div>
+            <button type="button" class="clVPCount" onclick="openScoreHistory(3)">00</button>
         </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
         <div id="idVP4" class="clVPPlayerCase">
             <span class="clVPFactionIcon" aria-hidden="true"></span>
-            <span class="clVPFactionName"></span>
             <span class="clPassed" data-table-label="passed" hidden></span>
-            <div class="clVPControls">
-                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
-                <button type="button" class="clVPCount" onclick="openScoreHistory(4)">00</button>
-                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
-            </div>
+            <button type="button" class="clVPCount" onclick="openScoreHistory(4)">00</button>
         </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
         <div id="idVP5" class="clVPPlayerCase">
             <span class="clVPFactionIcon" aria-hidden="true"></span>
-            <span class="clVPFactionName"></span>
             <span class="clPassed" data-table-label="passed" hidden></span>
-            <div class="clVPControls">
-                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
-                <button type="button" class="clVPCount" onclick="openScoreHistory(5)">00</button>
-                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
-            </div>
+            <button type="button" class="clVPCount" onclick="openScoreHistory(5)">00</button>
         </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
         <div id="idVP6" class="clVPPlayerCase">
             <span class="clVPFactionIcon" aria-hidden="true"></span>
-            <span class="clVPFactionName"></span>
             <span class="clPassed" data-table-label="passed" hidden></span>
-            <div class="clVPControls">
-                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
-                <button type="button" class="clVPCount" onclick="openScoreHistory(6)">00</button>
-                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
-            </div>
+            <button type="button" class="clVPCount" onclick="openScoreHistory(6)">00</button>
         </div>
         <img class="clArrow2" src="ti4/img/arrow2.png"></img>
         <div id="idVP7" class="clVPPlayerCase">
             <span class="clVPFactionIcon" aria-hidden="true"></span>
-            <span class="clVPFactionName"></span>
             <span class="clPassed" data-table-label="passed" hidden></span>
-            <div class="clVPControls">
-                <button type="button" onclick="fctVPEdit(this, -1)">−1 VP</button>
-                <button type="button" class="clVPCount" onclick="openScoreHistory(7)">00</button>
-                <button type="button" onclick="fctVPEdit(this, 1)">+1 VP</button>
-            </div>
+            <button type="button" class="clVPCount" onclick="openScoreHistory(7)">00</button>
         </div>
     </div>
 
@@ -773,12 +734,14 @@
                 <span id="idFactoinClk" class="clh2 classCenter">000:00</span>
             </div>
             <div class="clFocusBlockV clFlexGrow3">
+                <p id="idPausedActionNotice" data-table-label="paused" hidden></p>
                 <div class="clFocusBlockH">
                     <button id="idActionS1" class="StratButton clFlexGrow1 clActionButton" onclick="FctAction(this)">Strategy</button>
                     <button id="idActionS2" class="StratButton clFlexGrow1 clActionButton" onclick="FctAction(this)">Strategy2</button>
                     <button id="idActionTactical" class="StratButton clFlexGrow1 clActionButton" onclick="FctAction(this)"><span class="_en">Tactical / Component</span><span class="_fr">Tactique / Elément</span><span class="_de">Taktik / Komponente</span><span class="_ru">Тактическое / Компонентное</span><span class="_sp">Tactica / Componente</span><span class="_cn">战术 / 配件</span><span class="_pl">Taktyczna / Komponentu</span></button>
                     <button id="idActionPass" class="StratButton clFlexGrow1 clActionButton" onclick="FctAction(this)"><span class="_en">Pass</span><span class="_fr">Passer</span><span class="_de">Passen</span><span class="_ru">Пас</span><span class="_sp">Pasar</span><span class="_cn">跳过</span><span class="_pl">Pas</span></button>
                  </div>
+                <button type="button" id="idActionScore" class="StratButton" data-table-label="scoreVP" onclick="openPhaseScore()"></button>
                 <div class="clFocusBlockV">
                     <span id="idActionTxt" class="clh2 classCenter clFlexGrow3 clAction1 clFocusBlockH">
                         <span id="idNbAction"></span>
@@ -891,60 +854,90 @@
     <!-- --------------------------------------------- -->
     <!-- STATUS TAB -->
     <!-- --------------------------------------------- -->
-    <details id="idTracking" hidden>
-        <summary data-table-label="objectives"></summary>
-        <div id="idRevealPrompt" hidden>
-            Draw the next public objective from the physical deck and record it below.
-            <button type="button" onclick="completeObjectiveReveal()">Skip reveal</button>
+    <dialog id="idTracking" aria-labelledby="idTrackingTitle" onkeydown="if (event.key === 'Escape') closeTableRecords()">
+        <div class="clTrackingHeader">
+            <h2 id="idTrackingTitle" tabindex="-1" data-table-label="objectives"></h2>
+            <button type="button" onclick="closeTableRecords()">Close</button>
         </div>
-        <form onsubmit="submitObjective(event)">
-            <label>Public objective <input name="card" required maxlength="120" oninput="this.setCustomValidity('')"></label>
-            <label>Stage <select name="stage"><option value="1">I</option><option value="2">II</option></select></label>
-            <button>Record revealed objective</button>
-        </form>
-        <ul id="idPublicObjectives"></ul>
-        <form onsubmit="submitTrackedScore(event)">
+        <p id="idStartingObjectives" hidden>Record the starting face-up objectives here as you reveal them from the physical deck.</p>
+        <div id="idTrackingObjectiveEntry">
+            <div id="idObjectiveEntry">
+                <div id="idRevealPrompt" hidden tabindex="-1">
+                    Draw the next public objective from the physical deck and record it below.
+                    <button type="button" onclick="completeObjectiveReveal()">Skip reveal</button>
+                </div>
+                <form id="idRecordObjective" onsubmit="submitObjective(event)">
+                    <label>Search public objectives <input name="search" type="search" oninput="renderObjectiveCatalog()"></label>
+                    <label>Filter by stage <select name="filter" onchange="renderObjectiveCatalog()">
+                        <option value="">Both stages</option><option value="1">Stage I</option><option value="2">Stage II</option>
+                    </select></label>
+                    <label class="clObjectiveCatalogList">Objective <select name="catalog" onchange="selectObjective()"></select></label>
+                    <button type="button" onclick="pickPublicSecret()">Choose secret made public</button>
+                    <button id="idClearPublicSecret" type="button" hidden onclick="selectObjective()">Clear selected secret</button>
+                    <label>Custom name <input name="card" required maxlength="120"></label>
+                    <label>Stage <select name="stage"><option value="1">I</option><option value="2">II</option></select></label>
+                    <button>Record face-up objective</button>
+                </form>
+                <p id="idObjectiveMessage" role="status"></p>
+            </div>
+        </div>
+        <div id="idPublicObjectives"></div>
+        <form id="idRecordScore" onsubmit="submitTrackedScore(event)">
             <label>Player <select name="seat" required></select></label>
-            <label>Objective <select name="objective"></select></label>
-            <label>Other source <input name="source" maxlength="120"></label>
-            <label>VP <input name="points" type="number" min="-99" max="99" value="1" required></label>
-            <button>Record score</button>
+            <label>Source <select id="idScoreSource" name="sourceType" onchange="selectScoreSource(true)"></select></label>
+            <label id="idCustomScore">Source name <input name="source" maxlength="120" required></label>
+            <label id="idScoreDetail" hidden>Source detail (optional) <input name="detail" maxlength="120"></label>
+            <button id="idPickScoreSecret" hidden type="button" onclick="pickScoredSecret()">Choose revealed secret objective</button>
+            <output id="idPickedSecret" hidden></output>
+            <label>VP change <input name="points" type="number" min="-99" max="99" value="1" required></label>
+            <button id="idSubmitScore">Record score</button>
+            <button id="idCancelScoreEdit" type="button" hidden onclick="resetScoreEntry()">Cancel edit</button>
         </form>
         <p id="idTrackingMessage" role="status"></p>
         <h3 id="idScoreHistoryTitle" tabindex="-1" data-table-label="history"></h3>
-        <select id="idScoreHistorySeat" onchange="renderTableRecords()"></select>
+        <label>Score history player <select id="idScoreHistorySeat" onchange="renderTableRecords()"></select></label>
         <ul id="idScoreHistory"></ul>
-    </details>
+    </dialog>
+
+    <dialog id="idPhaseScoreDialog" aria-labelledby="idPhaseScoreTitle">
+        <h2 id="idPhaseScoreTitle" data-table-label="scoreVP"></h2>
+        <p id="idPhaseScoreFaction"></p>
+        <form id="idPhaseScoreForm" onsubmit="submitPhaseScore(event)">
+            <fieldset id="idPhaseScoreSeat">
+                <legend>Choose a faction</legend>
+                <div id="idPhaseScoreFactions"></div>
+            </fieldset>
+            <label>Search VP sources <input name="search" type="search" oninput="renderPhaseScoreOptions()"></label>
+            <label>VP source <select name="objective" size="8" required onchange="selectPhaseScoreSource()"></select></label>
+            <label id="idPhaseScorePoints" hidden>VP change <input name="points" type="number" min="-99" max="99" value="1" required></label>
+            <div class="clPhaseScoreButtons">
+                <button>Record score</button>
+                <button type="button" onclick="this.closest('dialog').close()" data-table-label="close"></button>
+            </div>
+        </form>
+        <p id="idPhaseScoreMessage" role="status" hidden></p>
+    </dialog>
+
+    <dialog id="idObjectiveClaimDialog" aria-labelledby="idObjectiveClaimTitle">
+        <h2 id="idObjectiveClaimTitle"></h2>
+        <div id="idObjectiveClaimFactions"></div>
+        <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+    </dialog>
+
+    <dialog id="idObjectiveRevealDialog" aria-labelledby="idObjectiveRevealTitle" onclose="restoreObjectiveEntry()">
+        <h2 id="idObjectiveRevealTitle">Choose next public objective</h2>
+        <div id="idStatusObjectiveEntry"></div>
+        <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+    </dialog>
 
     <div id="idStatusTab" class="tabcontent">
         <div id="idStatus1">
-            <p class="clh3 clOrderTitle classCenter _en">Initiative order</p>
-            <p class="clh3 clOrderTitle classCenter _fr">Ordre par Initiative</p>
-            <p class="clh3 clOrderTitle classCenter _de">Reihenfolge der Initiative</p>
-            <p class="clh3 clOrderTitle classCenter _ru">Порядок инициативы</p>
-            <p class="clh3 clOrderTitle classCenter _sp">Orden de Iniciativa</p>
-            <p class="clh3 clOrderTitle classCenter _cn">行动顺位</p>
-            <p class="clh3 clOrderTitle classCenter _pl">Kolejność inicjatywy</p>
-            <div class="clFocusBlockH">
-                <img class="clArrow3"  src=""></img>
-                <span class="clh3 clFactionStatus">Naalu</span>
-                <img class="clArrow3"  src="ti4/img/arrow2.png"></img>
-                <span class="clh3 clFactionStatus">Naalu</span>
-                <img class="clArrow3"  src="ti4/img/arrow2.png"></img>
-                <span class="clh3 clFactionStatus">Naalu</span>
-                <img class="clArrow3"  src="ti4/img/arrow2.png"></img>
-                <span class="clh3 clFactionStatus">Naalu</span>
-                <img class="clArrow3" src="ti4/img/arrow2.png"></img>
-                <span class="clh3 clFactionStatus">Naalu</span>
-                <img class="clArrow3" src="ti4/img/arrow2.png"></img>
-                <span class="clh3 clFactionStatus">Naalu</span>
-                <img class="clArrow3" src="ti4/img/arrow2.png"></img>
-                <span class="clh3 clFactionStatus">Naalu</span>
-                <img class="clArrow3" src="ti4/img/arrow2.png"></img>
-                <span class="clh3 clFactionStatus">Naalu</span>
-                <img class="clArrow3" src="ti4/img/arrow2.png"></img>
-                <span class="clh3 clFactionStatus">Naalu</span>
-            </div>
+            <section class="clStatusObjectives" aria-labelledby="idStatusObjectivesTitle">
+                <h2 id="idStatusObjectivesTitle">Face-up public objectives</h2>
+                <div id="idStatusObjectives"></div>
+                <p id="idStatusObjectiveMessage" role="status" hidden></p>
+                <button id="idChooseStatusObjective" type="button" onclick="requestObjectiveReveal()">Choose next public objective</button>
+            </section>
             <div class="clAlignText _en">
                 <h3 class="clOverable">1. Score 1 public and/or 1 secret objective</h3>
                 <h3 class="clOverable">2. Flip next public objective</h3>
@@ -1031,6 +1024,7 @@
         </div>
 
         <div class="classCenter">
+            <button type="button" class="clPhaseScoreButton" data-table-label="scoreVP" onclick="openPhaseScore()"></button>
             <button id="idStatusNext" class="clMarginAutoOnly" onclick="fctStatusNext()"><span class="_en">Next</span><span class="_fr">Suivant</span><span class="_de">Nächster</span><span class="_ru">Далее</span><span class="_sp">Siguiente</span><span class="_cn">下一个</span><span class="_pl">Dalej</span></button>
         </div>
     </div>
@@ -1039,6 +1033,7 @@
     <!-- AGENDA TAB -->
     <!-- --------------------------------------------- -->
     <div id="idAgendaTab" class="tabcontent">
+        <div class="classCenter"><button type="button" class="clPhaseScoreButton" data-table-label="scoreVP" onclick="openPhaseScore()"></button></div>
         <div id="idAgendaVotePage" class="clDisplayNone">
             <h2 id="idAgendaIdx" class="classCenter">First Agenda</h2>
             <button class="clVoteType" onclick="FctNewVote('ForAgainst')"><span class="_en">Elect For/Against</span><span class="_fr">Elire Pour ou Contre</span><span class="_de">Stimme Für / Gegen</span><span class="_ru">Голосование за/против</span><span class="_sp">A favor / En contra</span><span class="_cn">赞同反对投票</span><span class="_pl">Głosowanie Za/Przeciw</span></button>
@@ -1187,6 +1182,7 @@
     <!-- VOTES TAB -->
     <!-- --------------------------------------------- -->
     <div id="idVotesTab" class="tabcontent">
+        <div class="classCenter"><button type="button" class="clPhaseScoreButton" data-table-label="scoreVP" onclick="openPhaseScore()"></button></div>
         <br/>
         <div  class="classCenter">
             <h2 id="idPlayerToVote" type="text" value="t"></h2>
@@ -1600,8 +1596,9 @@
             <h2 class="clModal classCenter _sp"> Selecciona y revela un Objetivo Secreto </h2>
             <h2 class="clModal classCenter _cn"> 选择一个秘密目标 </h2>
             <h2 class="clModal classCenter _pl"> Wybierz odkryty tajny cel </h2>
+            <button type="button" onclick="closeSecretObjectivePicker()">Cancel</button>
             <div id="idObjList" class="classPlanetList">
-                <div class="filterDivObj showflex" onclick="fctProposal(this, gWord[W_ADD_OBJECTIVE][gLang])">TEMPLATE</div>
+                <button type="button" class="filterDivObj showflex" onclick="selectRevealedSecret(this)">TEMPLATE</button>
             </div>
         </div>
     </div>
@@ -2226,6 +2223,7 @@
     <script src="ti4/strategies.js"></script>
     <script src="ti4/status.js"></script>
     <script src="ti4/votes.js"></script>
+    <script src="ti4/scoring-data.js"></script>
     <script src="ti4/tracking.js"></script>
     <script src="ti4/table.js"></script>
     <script src="ti4/news.js"></script>

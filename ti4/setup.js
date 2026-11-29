@@ -502,8 +502,8 @@ function fctNext(s)
         //document.getElementsByClassName("tab")[0].style.display = "block";
         document.getElementsByClassName("clNavBar")[0].style.display = "flex";
 
-        restoreTableRecords(null, () => 0);
-        document.getElementById("idTracking").hidden = false;
+        document.getElementById("idStartingObjectives").hidden = true;
+        closeTableRecords();
 
         vpInit();
         fctInfluInit();
@@ -614,6 +614,8 @@ function fctCloseOptions()
 
         /* Start timer */
         fctSetPhase(PHASE_GALAXY);
+        restoreTableRecords(null, () => 0);
+        document.getElementById("idStartingObjectives").hidden = false;
     }
 }
 

@@ -410,7 +410,7 @@ function restoreGame()
     }
 
     restoreTableRecords(fctLoadItem("records"), fctLoadItem);
-    document.getElementById("idTracking").hidden = false;
+    closeTableRecords();
 
     /* Set player frames*/
     var classSetPlayerFrame = document.getElementById("idGameTable").getElementsByClassName("classSetPlayerFrame");
@@ -475,6 +475,10 @@ function restoreGame()
         renderStatusPhase();
     } else if (phase === PHASE_AGENDA) {
         renderAgendaSave(pending?.agenda);
+    } else if (phase === PHASE_GALAXY) {
+        openTab("noButton", "idStartScreen");
+        fctShowSetupScreen(3);
+        document.getElementById("idStartingObjectives").hidden = false;
     } else {
         openTab("noButton", "idTurnOrderTab");
     }

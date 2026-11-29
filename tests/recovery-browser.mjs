@@ -229,22 +229,302 @@ for (const [width,height] of [[360,800],[1366,768],[1920,1080]]) {
         await writeFile(process.env.EC_LAYOUT_SCREENSHOTS + '/' + width + '.png', Buffer.from(data, 'base64'));
     }
 }
-await run(`document.querySelector("#idVP0 button:last-child").click(); document.querySelector("#idVP0 .clVPCount").click()`);
+assert.equal(await run('document.querySelectorAll("#idVP0 button").length'), 1);
+const scoringSeat = await run('tableActiveSeat()');
+assert.equal(await run('document.getElementById("idTablePaused").checkVisibility()'), true);
+assert.equal(await run('document.getElementById("idPausedActionNotice").checkVisibility()'), true);
+await run(`toggleTablePause();
+    tableRecords.objectives.push({id: 'amass-wealth', name: 'Amass Wealth', stage: 1});
+    document.getElementById("idActionScore").click()`);
+assert.equal(await run('document.getElementById("idTablePaused").checkVisibility()'), false);
+assert.equal(await run('document.getElementById("idPausedActionNotice").checkVisibility()'), false);
+assert.equal(await run('document.getElementById("idPhaseScoreDialog").matches(":modal")'), true);
+assert.equal(await run('document.getElementById("idPhaseScoreSeat").checkVisibility()'), false);
+assert.equal(await run('document.getElementById("idActionScore").textContent'), 'Score VP');
+assert.equal(await run('document.getElementById("idPauseTable").textContent'), 'Pause');
+assert.equal(await run('document.querySelector("#idVPMeter .clVPFactionName")'), null);
+assert.equal(await run('document.getElementById("idPhaseScoreFaction").textContent'), await run('getPlayerFaction(tableActiveSeat(), FACTION_NAME)'));
+assert.match(await run('getComputedStyle(document.getElementById("idPhaseScoreDialog")).backgroundImage'), /frame\.png/);
+const actionSources = await run(`[...document.querySelectorAll('#idPhaseScoreForm optgroup')].map(group => [group.label, group.children.length])`);
+assert.deepEqual(actionSources.slice(0, 2), [['Secret objectives', 12], ['Public objectives via Imperial or an equivalent effect', 1]]);
+assert.ok(actionSources.some(([name]) => name === 'Promissory note'));
+assert.ok(actionSources.some(([name]) => name === 'Relics'));
+for (const query of ['adapt new', 'drive the debate', 'imperial rider', 'mutiny', 'seed of an empire']) {
+    await run(`document.getElementById('idPhaseScoreForm').elements.search.value = ${JSON.stringify(query)}; renderPhaseScoreOptions()`);
+    assert.equal(await run('document.querySelector("#idPhaseScoreForm [name=objective] option").textContent'), 'No matching VP sources');
+}
+await run(`{
+    const form = document.getElementById('idPhaseScoreForm');
+    form.elements.search.value = 'amass';
+    renderPhaseScoreOptions();
+    form.elements.objective.value = 'objective:amass-wealth';
+    form.requestSubmit();
+}`);
+assert.equal(await run('document.getElementById("idPhaseScoreDialog").open'), false);
+assert.equal(await run('tableRecords.scores.at(-1).phase'), 3);
+assert.equal(await run('tableRecords.scores.at(-1).seat'), scoringSeat);
+assert.equal(await run(`document.querySelector("#idVP${scoringSeat} .clVPCount").textContent`), '01');
+await run(`document.querySelector("#idVP${scoringSeat} .clVPCount").click()`);
 assert.equal(await run('document.activeElement.id'), 'idScoreHistoryTitle');
-assert.match(await run('document.getElementById("idScoreHistory").textContent'), /Score adjustment.*1 VP/);
-await run(`document.querySelector("#idVP0 button:first-child").click()`);
-assert.equal(await run('document.querySelector("#idVP0 .clVPCount").textContent'), '00');
+assert.match(await run('document.getElementById("idScoreHistory").textContent'), /Amass Wealth.*1 VP/);
+assert.equal(await run('getComputedStyle(document.getElementById("idTracking")).position'), 'fixed');
+await send('Input.dispatchKeyEvent', {type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+await send('Input.dispatchKeyEvent', {type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+assert.equal(await run('document.getElementById("idTracking").checkVisibility()'), false);
+await run(`document.getElementById("idActionScore").click();
+    const actionScoreForm = document.getElementById('idPhaseScoreForm');
+    actionScoreForm.elements.search.value = 'martyr';
+    renderPhaseScoreOptions();
+    actionScoreForm.elements.objective.value = 'secret-1';
+    actionScoreForm.requestSubmit()`);
+assert.equal(await run('tableRecords.scores.at(-1).name'), 'Become a Martyr');
+assert.equal(await run('tableRecords.scores.at(-1).seat'), scoringSeat);
+assert.equal(await run(`document.querySelector("#idVP${scoringSeat} .clVPCount").textContent`), '02');
+await run('toggleTablePause()');
 await run(`document.querySelector("[data-table-label=laws]").focus()`);
 assert.equal(await run(`getComputedStyle(document.activeElement).outlineStyle`), 'solid');
 await send('Input.dispatchKeyEvent', {type:'keyDown',key:'Enter',code:'Enter',text:'\r',windowsVirtualKeyCode:13});
 await send('Input.dispatchKeyEvent', {type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
 assert.ok(await run('document.getElementById("idLawReference").open && document.querySelector("#idLawReference li") !== null'));
 await run(`document.getElementById("idLawReference").close()`);
-for (const [lang, label] of [['_fr','Reprendre'],['_de','Tisch fortsetzen'],['_ru','Продолжить'],['_sp','Reanudar mesa'],['_cn','继续游戏'],['_pl','Wznów grę']]) {
+for (const [lang, label] of [['_fr','Reprendre'],['_de','Fortsetzen'],['_ru','Продолжить'],['_sp','Reanudar'],['_cn','继续'],['_pl','Wznów']]) {
     await run(`fctSwitchLang(${JSON.stringify(lang)})`);
     assert.equal(await run('document.getElementById("idPauseTable").textContent'), label);
 }
 console.log('phone, laptop and TV layouts, score controls, history focus and law reference passed');
+for (const [phase, button, source, omitted] of [
+    [4, '#idStatusTab .clPhaseScoreButton', 'The Crown of Emphidia (relic)', 'Custodians token'],
+    [5, '#idAgendaTab .clPhaseScoreButton', 'Mutiny', 'The Crown of Emphidia (relic)'],
+]) {
+    await run(set(makeFixture(4,false,phase))); await reload(); await run(start);
+    await run(`toggleTablePause(); document.querySelector(${JSON.stringify(button)}).click()`);
+    assert.equal(await run('document.getElementById("idPhaseScoreSeat").checkVisibility()'), true);
+    assert.equal(await run('document.getElementById("idPhaseScoreForm").elements.seat.value'), '');
+    assert.equal(await run('document.querySelectorAll("#idPhaseScoreFactions input[type=radio]").length'), 4);
+    assert.equal(await run('document.querySelector("#idPhaseScoreFactions label:nth-child(3) img").getAttribute("src")'), await run('getPlayerFaction(2, FACTION_ICON)'));
+    await send('Emulation.setDeviceMetricsOverride', {width:360,height:800,deviceScaleFactor:1,mobile:false});
+    assert.equal(await run('document.getElementById("idPhaseScoreDialog").scrollWidth - document.getElementById("idPhaseScoreDialog").clientWidth'), 0);
+    await run(`document.querySelector('#idPhaseScoreFactions label:nth-child(3)').click()`);
+    assert.equal(await run('document.querySelector("#idPhaseScoreFactions input:checked").value'), '2');
+    const available = await run(`[...document.getElementById('idPhaseScoreForm').elements.objective.options].map(item => item.value)`);
+    assert.ok(available.includes('named:' + source));
+    assert.ok(!available.includes('named:' + omitted));
+    assert.equal(available.includes('named:Imperial Rider'), phase === 5);
+    await run(`{
+        const fields = document.getElementById('idPhaseScoreForm').elements;
+        fields.objective.value = ${JSON.stringify('named:' + source)};
+        selectPhaseScoreSource();
+        document.getElementById('idPhaseScoreForm').requestSubmit();
+    }`);
+    assert.equal(await run('tableRecords.scores.at(-1).seat'), 2);
+    assert.equal(await run('tableRecords.scores.at(-1).phase'), phase);
+    assert.equal(await run('tableRecords.scores.at(-1).name'), source);
+    assert.equal(await run('trackedScoreTotal(2)'), 1);
+}
+await run(`document.querySelector('#idAgendaTab .clPhaseScoreButton').click();
+    const phaseScoreForm = document.getElementById('idPhaseScoreForm');
+    document.querySelector('#idPhaseScoreFactions label:nth-child(3)').click();
+    phaseScoreForm.elements.objective.value = 'named:Mutiny';
+    selectPhaseScoreSource();
+    phaseScoreForm.elements.points.value = '-1';
+    phaseScoreForm.requestSubmit()`);
+assert.equal(await run('trackedScoreTotal(2)'), 0);
+assert.equal(await run('tableRecords.scores.at(-1).points'), -1);
+console.log('phase-specific VP sources, faction selection outside Action, and VP losses passed');
+const statusFixture = `(() => {
+    const fields = ${makeFixture(4,false,4)};
+    fields.statusStep = '0';
+    fields.VP0 = '01';
+    fields.records = JSON.stringify({
+        objectives: [{name: 'Sway the Council', stage: 1}],
+        scores: [{seat: 0, name: 'Sway the Council', points: 1, objective: 0, round: 2}],
+        reveals: []
+    });
+    return fields;
+})()`;
+await run(set(statusFixture));
+await reload(); await run(start);
+await run('toggleTablePause()');
+assert.equal(await run('tableRecords.scores[0].objective'), 'sway-the-council');
+assert.equal(await run('document.getElementById("idRevealPrompt").hidden'), true);
+assert.equal(await run('document.getElementById("idTracking").checkVisibility()'), false);
+await run(`document.querySelector('#status-objective-sway-the-council .clObjectiveClaimButton').click()`);
+assert.equal(await run('document.getElementById("idObjectiveClaimDialog").matches(":modal")'), true);
+assert.deepEqual(await run(`[...document.querySelectorAll('#idObjectiveClaimFactions button')].map(option => option.dataset.seat)`), ['1', '2', '3']);
+await run(`document.querySelector('#idObjectiveClaimFactions [data-seat="1"]').click()`);
+assert.equal(await run('document.getElementById("idObjectiveClaimDialog").open'), false);
+assert.equal(await run('trackedScoreTotal(1)'), 1);
+assert.equal(await run(`document.querySelector('#status-objective-sway-the-council [data-seat="1"] img').getAttribute('src')`), await run('getPlayerFaction(1, FACTION_ICON)'));
+await run(`document.querySelector('#status-objective-sway-the-council [data-seat="1"]').click()`);
+assert.equal(await run('trackedScoreTotal(1)'), 0);
+assert.equal(await run(`document.querySelector('#status-objective-sway-the-council [data-seat="1"]')`), null);
+await run(`document.querySelector('#status-objective-sway-the-council .clObjectiveClaimButton').click();
+    document.querySelector('#idObjectiveClaimFactions [data-seat="1"]').click()`);
+assert.equal(await run('tableRecords.scores[1].objective'), 'sway-the-council');
+assert.equal(await run('document.getElementById("idTracking").checkVisibility()'), false);
+await run(`(() => {
+    const form = document.getElementById('idRecordScore');
+    form.elements.seat.value = '1';
+    form.elements.sourceType.value = 'objective:sway-the-council';
+    selectScoreSource();
+    form.requestSubmit();
+})()`);
+assert.equal(await run('tableRecords.scores.length'), 2);
+assert.match(await run('document.getElementById("idTrackingMessage").textContent'), /already scored/);
+assert.equal(await run(`document.querySelector("#idPublicObjectives li").textContent.includes(
+    getPlayerFaction(0, FACTION_NAME) + ", " + getPlayerFaction(1, FACTION_NAME))`), true);
+await run(`document.querySelector('#idScoreHistory li:nth-child(2) button').click();
+    document.querySelector('#idRecordScore [name=seat]').value = '2';
+    document.getElementById('idRecordScore').requestSubmit()`);
+assert.deepEqual(await run('[0,1,2].map(trackedScoreTotal)'), [1,0,1]);
+assert.equal(await run(`document.querySelector("#idPublicObjectives li").textContent.includes(
+    getPlayerFaction(0, FACTION_NAME) + ", " + getPlayerFaction(2, FACTION_NAME))`), true);
+await run(`document.querySelector('#idScoreHistory li:nth-child(2) button:last-child').click();
+    const form = document.getElementById('idRecordScore');
+    form.elements.seat.value = '2';
+    form.elements.sourceType.value = 'named:Styx — A Song Like Marrow';
+    selectScoreSource();
+    form.requestSubmit();`);
+assert.equal(await run('trackedScoreTotal(2)'), 1);
+assert.equal(await run(`document.querySelector("#idPublicObjectives li").textContent.includes(
+    getPlayerFaction(2, FACTION_NAME))`), false);
+assert.match(await run('document.getElementById("idScoreHistory").textContent'), /Seat 3.*Styx.*Round 3.*Status.*1 VP/);
+assert.match(await run('document.getElementById("idStatusObjectives").textContent'), /Stage I.*Sway the Council.*1 VP/);
+assert.equal(await run('document.querySelector("#idStatus1 .clFactionStatus")'), null);
+assert.equal(await run('getComputedStyle(document.querySelector(".clStatusObjectives")).backgroundColor'), 'rgba(0, 0, 0, 0)');
+assert.equal(await run('getComputedStyle(document.querySelector(".clObjectiveCards")).display'), 'grid');
+assert.equal(await run('document.querySelector(".clObjectiveCards li strong").textContent'), 'Sway the Council');
+assert.equal(await run('document.querySelector(".clObjectiveCards li").lastElementChild.textContent'), '1 VP');
+assert.match(await run('document.querySelector(".clObjectiveCardClaims button").ariaLabel'), /Remove .+’s claim on Sway the Council/);
+await run('document.getElementById("idChooseStatusObjective").click()');
+assert.equal(await run('tableRecords.revealRequested'), 3);
+assert.equal(await run('document.querySelector("#idStatusObjectiveEntry #idRecordObjective").checkVisibility()'), true);
+assert.equal(await run('document.getElementById("idObjectiveRevealDialog").matches(":modal")'), true);
+assert.equal(await run('document.querySelector("#idStatusObjectiveEntry select[name=catalog]").size'), 8);
+assert.equal(await run('document.activeElement.name'), 'search');
+assert.equal(await run('document.getElementById("idRecordObjective").elements.filter.value'), '1');
+await send('Emulation.setDeviceMetricsOverride', {width:360,height:800,deviceScaleFactor:1,mobile:false});
+assert.equal(await run('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0);
+await reload(); await run(start);
+assert.equal(await run('document.getElementById("idObjectiveRevealDialog").open'), false);
+assert.equal(await run('tableRecords.revealRequested'), 3);
+await run(`toggleTablePause(); document.getElementById('idChooseStatusObjective').click();
+    pickPublicSecret();`);
+assert.equal(await run('document.querySelector("#idObjectiveRevealDialog #idModalObj").checkVisibility()'), true);
+await run(`document.querySelector('#idModalObj button').click();
+    const objectiveForm = document.getElementById('idRecordObjective');
+    objectiveForm.elements.search.value = 'golden';
+    objectiveForm.elements.filter.value = '1';
+    renderObjectiveCatalog();`);
+assert.deepEqual(await run('[...objectiveForm.elements.catalog.options].map(option => option.value)'), ['']);
+await run(`objectiveForm.elements.filter.value = '2'; renderObjectiveCatalog();
+    objectiveForm.elements.catalog.value = 'found-a-golden-age'; selectObjective(); objectiveForm.requestSubmit()`);
+assert.equal(await run('tableRecords.objectives.at(-1).id'), 'found-a-golden-age');
+assert.match(await run('document.getElementById("idStatusObjectives").textContent'), /Stage II.*Found a Golden Age.*2 VP/);
+assert.equal(await run('document.getElementById("idChooseStatusObjective").hidden'), true);
+assert.equal(await run('document.getElementById("idObjectiveRevealDialog").open'), false);
+assert.deepEqual(await run('tableRecords.reveals'), [3]);
+await reload(); await run(start);
+assert.equal(await run('document.getElementById("idRevealPrompt").hidden'), true);
+await run('toggleTablePause(); fctStatusNext()');
+assert.equal(await run('gStatusStep'), 1);
+
+await run(set(statusFixture)); await reload(); await run(start);
+await run('toggleTablePause(); document.getElementById("idStatusNext").click()');
+await send('Input.dispatchKeyEvent', {type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+await send('Input.dispatchKeyEvent', {type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+assert.equal(await run('document.getElementById("idObjectiveRevealDialog").open'), false);
+assert.deepEqual(await run('tableRecords.reveals'), []);
+await run('document.getElementById("idChooseStatusObjective").click(); document.querySelector("#idRevealPrompt button").click()');
+await reload(); await run(start);
+await run('toggleTablePause(); fctStatusNext()');
+assert.equal(await run('gStatusStep'), 1);
+assert.deepEqual(await run('tableRecords.reveals'), [3]);
+assert.equal(await run('tableRecords.objectives.length'), 1);
+console.log('score attribution, claim correction and removal, catalog filters, and status reveal recovery passed');
+const stageFixture = `(() => {
+    const fields = ${statusFixture};
+    const records = JSON.parse(fields.records);
+    records.objectives.push(
+        {name: 'Amass Wealth', stage: 1, deckStage: 1},
+        {name: 'Build Defenses', stage: 1, deckStage: 1},
+        {name: 'Raise a Fleet', stage: 1, deckStage: 1, retired: true},
+        {name: 'Liberate Ordinian', stage: 1},
+        {name: 'Make History', stage: 1, deckStage: 0}
+    );
+    fields.records = JSON.stringify(records);
+    return fields;
+})()`;
+await run(set(stageFixture)); await reload(); await run(start);
+await run(`toggleTablePause(); document.getElementById('idChooseStatusObjective').click()`);
+assert.equal(await run('document.getElementById("idRecordObjective").elements.filter.value'), '1');
+await run(`{
+    const form = document.getElementById('idRecordObjective');
+    form.elements.catalog.value = 'explore-deep-space';
+    selectObjective();
+    form.requestSubmit();
+    gTurnCounter++;
+    fctStatusPhase();
+}`);
+await reload(); await run(start);
+await run(`toggleTablePause(); document.getElementById('idChooseStatusObjective').click()`);
+assert.equal(await run('document.getElementById("idRecordObjective").elements.filter.value'), '2');
+assert.ok(await run('[...document.getElementById("idRecordObjective").elements.catalog.options].some(option => option.value === "found-a-golden-age")'));
+console.log('reveal filter switches stages after five deck objectives and excludes extra cards');
+await run('localStorage.clear()'); await reload();
+await run(`gSetupNbPlayer = 3;
+    for (let seat = 0; seat < gSetupNbPlayer; seat++) {
+        gPlayerData[seat][PLAYER_FACTION] = [1, 0, 2][seat];
+        gPlayerData[seat][PLAYER_COLOR] = seat;
+    }
+    gActivePhase = PHASE_INIT;
+    fctCloseOptions();
+    document.querySelector('#idGetReadyScreen button').click();
+    document.querySelector('#idRecordObjective [name=card]').value = 'Starting custom objective';
+    document.getElementById('idRecordObjective').requestSubmit()`);
+assert.equal(await run('document.getElementById("idTracking").checkVisibility()'), true);
+assert.equal(await run('document.getElementById("idSaveError").hidden'), true);
+await reload(); await run(start);
+assert.equal(await run('document.getElementById("idStartTurn1").checkVisibility()'), true);
+assert.equal(await run('tableRecords.objectives[0].name'), 'Starting custom objective');
+const galaxyCheckpoint = await run('localStorage.getItem(SAVE_KEY)');
+assert.equal(await run('document.getElementById("idSetSpeaker").style.display'), 'block');
+await run(`toggleTablePause();
+    [...document.querySelectorAll('#idSpeakerPlayers .classPlayerFrame')]
+        .find(frame => frame.textContent.trim() === 'Arborec').click();
+    document.querySelector('#idGetReadyScreen button').click();
+    document.querySelector('#idRecordObjective [name=card]').value = 'Second starting objective';
+    document.getElementById('idRecordObjective').requestSubmit()`);
+assert.equal(await run('gSpeakerPlayerIdx'), 1);
+await reload(); await run(start);
+await run(`toggleTablePause(); document.getElementById('idStartTurn1').click()`);
+assert.equal(await run('gActivePlayer'), 1);
+assert.equal(await run('gSpeakerPlayerIdx'), 1);
+assert.equal(await run('document.getElementById("idSetSpeaker").style.display'), 'none');
+await run(`const scoreForm = document.getElementById('idRecordScore');
+    scoreForm.elements.sourceType.value = 'secret'; selectScoreSource();
+    document.getElementById('idPickScoreSecret').click();
+    document.querySelector('#idObjList [data-secret="secret-0"]').click()`);
+assert.equal(await run('tableRecords.scores.length'), 0);
+assert.equal(await run('document.getElementById("idPickedSecret").textContent'), 'Adapt New Strategies');
+await run('scoreForm.requestSubmit()');
+assert.equal(await run('tableRecords.scores[0].name'), 'Adapt New Strategies');
+assert.equal(await run('tableRecords.objectives.length'), 2);
+await run(`pickPublicSecret(); document.querySelector('#idObjList [data-secret="secret-0"]').click();
+    document.getElementById('idRecordObjective').requestSubmit()`);
+assert.equal(await run('tableRecords.objectives.at(-1).stage'), 0);
+assert.equal(await run('trackedScoreTotal(0)'), 1);
+assert.match(await run('document.getElementById("idPublicObjectives").textContent'), /Secrets made public.*Adapt New Strategies.*1 VP/);
+await send('Emulation.setDeviceMetricsOverride', {width:360,height:800,deviceScaleFactor:1,mobile:false});
+await run(`openTableRecords(); new Promise(requestAnimationFrame)`);
+assert.equal(await run('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0);
+assert.equal(await run('document.getElementById("idSaveError").hidden'), true);
+console.log('starting objectives, shared secret picker, secret promotion, and open tracker on phone passed');
+await run(`localStorage.setItem(SAVE_KEY, ${JSON.stringify(galaxyCheckpoint)})`);
+await reload(); await run(start);
+await run(`toggleTablePause(); fctClose('idSetSpeaker'); document.getElementById('idStartTurn1').click()`);
+assert.equal(await run('document.getElementById("idSetSpeaker").style.display'), 'block');
+console.log('first-round strategy draft keeps the setup speaker and prompts when no speaker is chosen');
 assert.deepEqual(errors.filter(Boolean), []);
 ws.close();
 await fetch("http://127.0.0.1:" + port + "/json/close/" + target.id);
