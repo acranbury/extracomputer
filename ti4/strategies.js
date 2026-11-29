@@ -74,6 +74,11 @@ function loadTurnOrderPage()
     var i, colorIdx, cln, cln2, varSetSpeaker;
 
     STRATEGY_NAME = STRATEGY_NAME_EN + gLang;
+    for (const frame of document.getElementById("idStrategyTable").rows[0].cells) {
+        frame.className = "classStrategyFrame";
+        frame.style.display = "";
+        frame.style.backgroundImage = "";
+    }
 
     /* Hide Naalu*/
     document.getElementById("idNaaluFr").style.display = "none";
@@ -87,7 +92,6 @@ function loadTurnOrderPage()
     var clStrategyRankText = document.getElementsByClassName("classStrategyRankText");
     for(i=0; i < clStrategyFrame.length; i++)
     {
-        clStrategyFrame[i].setAttribute("id", strategyList[i][STRATEGY_NAME]);
         clStrategyFrame[i].style.borderColor=strategyList[i][STRATEGY_COLOR];
         clStrategyNameText[i].textContent = strategyList[i][STRATEGY_NAME];
         clStrategyRankText[i].textContent = i;
@@ -128,19 +132,28 @@ function loadTurnOrderPage()
 
 function fctNewTurn()
 {
+    fctRstFrames();
     gTurnCounter++;
     gRoundCounter = 1;
     fctSetPhase(PHASE_STRATEGY);
 
     /* Open Speaker window on First turn */
     if(gTurnCounter == 1)
-        fctShowSpeaker(1);
+        fctShowSpeaker(1, false);
     else
-        fctShowSpeaker(2);
-
+        fctShowSpeaker(2, false);
+    fctSaveGame();
 }
 
 function fctSetPhase(p)
+{
+    renderPhase(p);
+    if (p === PHASE_END) gActivePhase += p;
+    else gActivePhase = p;
+    fctClock('on');
+}
+
+function renderPhase(p)
 {
     var t = "Round " + gTurnCounter;
     var ph;
@@ -158,18 +171,10 @@ function fctSetPhase(p)
     document.getElementById("idTransitionTurn").textContent = t;
     document.getElementById("idTransitionPhase").textContent = ph;
 
-    /* Show then hide Transition */
-    document.getElementById("idModalTransition").style.display = "block";
-    setTimeout(function(){ document.getElementById("idModalTransition").style.display = "none"; }, 2000);
-
-    if(p != PHASE_END)
-        gActivePhase = p;
-    else
-        gActivePhase += p;
-
-    fctSaveItem("gActivePhase", gActivePhase);
-
-    fctClock('on');
+    if (!gRestoring) {
+        document.getElementById("idModalTransition").style.display = "block";
+        setTimeout(() => { document.getElementById("idModalTransition").style.display = "none"; }, 2000);
+    }
 }
 
 function fctGetPhase()
@@ -177,14 +182,17 @@ function fctGetPhase()
     return gActivePhase;
 }
 
-function fctShowSpeaker(w)
+function fctShowSpeaker(w, checkpoint = true)
 {
     /* Open Speaker window */
     if( (w==1) || (gSpeakerPlayerIdx ==255))
+    {
         document.getElementById("idSetSpeaker").style.display = "block";
+        if (checkpoint) fctSaveGame();
+    }
     /* Only show the token */
     else
-        fctCloseSpeaker();
+        fctCloseSpeaker(checkpoint);
 }
 
 
@@ -215,13 +223,18 @@ function fctPickPlayer(Faction)
     }
 }
 
-function fctCloseSpeaker()
+function fctCloseSpeaker(checkpoint = true)
 {
-    var i;
-
     if( fctGetPhase() == PHASE_STRATEGY) fctInitStrategyPhase();
     else if(fctGetPhase() == PHASE_AGENDA) fctCallPlayerVote();
 
+    renderSpeaker();
+    if (checkpoint) fctSaveGame();
+}
+
+function renderSpeaker()
+{
+    var i;
     /* update token */
     document.getElementById("idSpeakerOwner").textContent = getPlayerFaction(gSpeakerPlayerIdx,FACTION_SHORTNAME);
     document.getElementById("idSpeakerToken").style.display = "block";
@@ -263,12 +276,17 @@ function fctLockSpeaker()
 
 function fctInitStrategyPhase()
 {
-    var i;
-
     gActivePlayer = gSpeakerPlayerIdx;
     gPlayerChooseCount = 0;
     gNaaluStrategy = 255;
     gbEndOfStrategyPhase = false;
+    gCurrentPlayerTimer = 0;
+    renderStrategyPhase();
+}
+
+function renderStrategyPhase()
+{
+    var i;
 
     document.getElementById("idPlayerToChoose").textContent = getPlayerFaction(gActivePlayer,FACTION_NAME) + gWord[W_SELECT_STRATEGY][gLang];
 
@@ -325,9 +343,8 @@ function fctInitStrategyPhase()
     /* reset Naalu */
     document.getElementById("idNaaluFr").style.display = "none";
     document.getElementById("idNaaluFactionChooser").textContent = factionList[NAALU_FACTION][FACTION_NAME] ;
-    strategyList[0][STRATEGY_STATUS] = STRATEGY_DISABLED;
 
-    for( i=0; i<gPlayerData.length ; i++)
+    for( i=0; i<gSetupNbPlayer ; i++)
     {
         switch((gPlayerData[i][PLAYER_FACTION]*1))
         {
@@ -337,10 +354,6 @@ function fctInitStrategyPhase()
         }
     }
 
-    // Reset player timer
-    gCurrentPlayerTimer = 0;
-
-    fctSaveGame();
     flexFont();
 }
 
@@ -417,8 +430,10 @@ function fctStrategyFrame (evt)
             var PlayerA = strategyList[StratA][STRATEGY_PLAYER];
             var PlayerB = strategyList[StratB][STRATEGY_PLAYER];
 
+            const zeroCard = gNaaluStrategy;
             fctAssignStrategy(StratA, PlayerB);
             fctAssignStrategy(StratB, PlayerA);
+            gNaaluStrategy = zeroCard === StratA ? StratB : zeroCard === StratB ? StratA : zeroCard;
 
             w3RemoveClass(itm[StratA], "clSwapSelect");
             w3RemoveClass(itm[StratB], "clSwapSelect");
@@ -462,6 +477,7 @@ function fctAssignStrategy(i, p)
 function fctEffectStrategyPhase(d)
 {
     document.getElementById("idStrategyEnd").style.display = d;
+    fctSaveGame();
 }
 
 function fctStrategyEndEffect(idx)
@@ -473,6 +489,7 @@ function fctStrategyEndEffect(idx)
         case 0: fctSwapInit(); break;
         case 1: fctTelephaticInit(); break;
     }
+    fctSaveGame();
 }
 
 function fctSwapInit()
@@ -519,6 +536,7 @@ function fctStrategyDone()
     }
 
     fctDisplayAll("clStratEndButton", "inline");
+    fctSaveGame();
 }
 
 function fctTelephaticInit()
@@ -534,6 +552,7 @@ function fctSetTelephatic(p)
 
     document.getElementById("idTelepathic").style.display = "none";
     document.getElementById("idStrategyEnd").style.display = "block";
+    fctSaveGame();
 }
 
 function fctEndStrategyPhase()
@@ -580,7 +599,7 @@ function fctNaaluChoice(idx)
     strategyList[0][STRATEGY_COLOR] = strategyList[idx][STRATEGY_COLOR];
     strategyList[0][STRATEGY_NAME] = strategyList[idx][STRATEGY_NAME];
     document.getElementById("idNaaluFr").style.display = "table-cell";
-    document.getElementById("idNaaluFr").className += "Selected";
+
     document.getElementById("idNaaluStrategy").textContent = strategyList[idx][STRATEGY_NAME] ;
     document.getElementById("idNaaluFactionChooser").textContent = getPlayerFaction(strategyList[idx][STRATEGY_PLAYER],FACTION_NAME);
     document.getElementById("idNaaluFactionIcon").src = factionList[gPlayerData[strategyList[idx][STRATEGY_PLAYER]][PLAYER_FACTION]][FACTION_ICON];
@@ -600,105 +619,67 @@ function fctRstStrategyPhase()
 
     fctRstFrames();
     fctInitStrategyPhase();
+    fctSaveGame();
 }
 
 function fctInitActionPhase()
 {
-    var i,j;
     fctSetPhase(PHASE_ACTION);
-
-    var clStrategyNameText = document.getElementsByClassName("classStrategyNameText");
-
-
-    if(gSetupNbPlayer <= 4)
-    {
-        var classStrategy2NameText = document.getElementsByClassName("classStrategy2NameText");
-
-        /* For each strategies, find twin */
-        for(i=0; i < (strategyList.length-1); i++)
-        {
-            if(strategyList[i][STRATEGY_PLAYER] < 8)
-            {
-                /* find twin */
-                for(j=(i+1); j < strategyList.length; j++)
-                {
-					if(strategyList[i][STRATEGY_PLAYER] == strategyList[j][STRATEGY_PLAYER] )
-                    {
-                        strategyList[j][STRATEGY_PLAYER] = STRATEGY_SECONDPICK + strategyList[i][STRATEGY_PLAYER];
-
-                        /* revert classname */
-                        var stratFrame=  document.getElementById(strategyList[j][STRATEGY_NAME]);
-                        stratFrame.className = stratFrame.className.replace("Selected", "");
-
-                        /* Add name to first strategy */
-                        if(strategyList[j][STRATEGY_STATUS] == STRATEGY_AVAILABLE)
-                            classStrategy2NameText[i].textContent = strategyList[j][STRATEGY_NAME];
-                        else /* else for loading game */
-                            classStrategy2NameText[i].textContent = "";
-						classStrategy2NameText[i].style.backgroundColor = strategyList[j][STRATEGY_COLOR];
-						clStrategyNameText[i].style.backgroundColor = strategyList[i][STRATEGY_COLOR];
-                    }
-                }
-            }
-        }
-    }
-
-    for(i=0; i < (strategyList.length); i++)
-    {
-        if(strategyList[i][STRATEGY_STATUS] == STRATEGY_AVAILABLE)
-            clStrategyNameText[i].style.backgroundColor = strategyList[i][STRATEGY_COLOR];
-        else /* else for loading game */
-            clStrategyNameText[i].textContent = "";
-    }
-
-    var clLink = document.getElementsByClassName("clLink");
-    for(i=0; i < strategyList.length; i++)
-        if(strategyList[i][STRATEGY_PLAYER] < 8)
-        {
-            clLink[i].style.display = "inline";
-            clLink[i].style.opacity = 0;
-        }
-
-
-    /* hide remaining Strategies */
-    fctDisplayAll("classStrategyFrame", "none");
-
-    /* Disable unused strats */
-    for(i=0; i < strategyList.length; i++)
-    {
-        if(strategyList[i][STRATEGY_PLAYER] == 255)
-            strategyList[i][STRATEGY_STATUS] = STRATEGY_DISABLED;
-    }
-
-    fctDisplayAll("clTrade", "none");
-
-    /* Set display on selected strategies */
-    for(i=0; i < strategyList.length; i++)
-    {
-        if(strategyList[i][STRATEGY_PLAYER] < 8)
-        {
-            if(i > 0)
-                var StratFrame = document.getElementById(strategyList[i][STRATEGY_NAME]);
-            else
-                var StratFrame = document.getElementById("idNaaluFr");
-            StratFrame.style.borderColor = playerColorList[gPlayerData[strategyList[i][STRATEGY_PLAYER]][PLAYER_COLOR]];
-            StratFrame.className = StratFrame.className.replace("Selected", "Active");
-        }
-    }
-
-    /* Show action bar */
-    document.getElementById("idPlayerFocus").style.display = "";
-
-    fctDisplayAll("StratButton", "");
-
-    flexFont();
-
-    /* Set first player */
-    i=0;
-    while(strategyList[i][STRATEGY_PLAYER] == 255)
-        i++;
-    gActivePlayer = i-1; /* because real player will be loaded on incoming call of FctNextPlayerAction */
+    groupActionCards();
+    renderActionQueue();
+    gActivePlayer = strategyList.findIndex(card => card[STRATEGY_PLAYER] < gSetupNbPlayer) - 1;
     gCurrentPlayerTimer = 0;
+}
+
+// The first card in initiative order represents the seat, including initiative zero.
+function groupActionCards()
+{
+    const seen = new Set();
+    for (const card of strategyList) {
+        const owner = card[STRATEGY_PLAYER] % STRATEGY_SECONDPICK;
+        if (owner >= gSetupNbPlayer) continue;
+        card[STRATEGY_PLAYER] = owner + (seen.has(owner) ? STRATEGY_SECONDPICK : 0);
+        seen.add(owner);
+    }
+}
+
+function renderActionQueue()
+{
+    const frames = document.getElementById("idStrategyTable").rows[0].cells;
+    strategyList.forEach((card, index) => {
+        const owner = card[STRATEGY_PLAYER];
+        const frame = frames[index];
+        const eligible = isActionEligible(index);
+        frame.style.display = eligible ? "table-cell" : "none";
+        frame.className = eligible ? "classStrategyFrameActive" : "classStrategyFrame";
+        frame.querySelector(".classStrategyRankText").style.opacity = 1;
+        if (!eligible) return;
+
+        frame.style.borderColor = playerColorList[gPlayerData[owner][PLAYER_COLOR]];
+        frame.querySelector(".classFactionChooser").textContent = getPlayerFaction(owner, FACTION_NAME);
+        frame.querySelector(".classFactionIcon").src = getPlayerFaction(owner, FACTION_ICON);
+        const second = strategyList[fctGetSecondStrat(index)];
+        const names = [card, second];
+        frame.querySelectorAll(".classStrategyNameText, .classStrategy2NameText").forEach((label, pick) => {
+            label.textContent = names[pick]?.[STRATEGY_NAME] ?? "";
+            label.style.backgroundColor = names[pick]?.[STRATEGY_COLOR] ?? "transparent";
+            label.style.opacity = names[pick]?.[STRATEGY_STATUS] === STRATEGY_PLAYED ? "0.55" : "";
+        });
+    });
+    fctDisplayAll("clTrade", "none");
+    Array.from(document.getElementsByClassName("clLink")).forEach((link, index) => {
+        link.style.display = isActionEligible(index) ? "inline" : "none";
+        link.style.opacity = 0;
+    });
+    document.getElementById("idPlayerFocus").style.display = "";
+    fctDisplayAll("StratButton", "");
+}
+
+function isActionEligible(index)
+{
+    const card = strategyList[index];
+    return card[STRATEGY_PLAYER] < gSetupNbPlayer &&
+        (card[STRATEGY_STATUS] === STRATEGY_AVAILABLE || card[STRATEGY_STATUS] === STRATEGY_PLAYED);
 }
 
 function fctSetActionButtons(ply)
@@ -722,7 +703,7 @@ function fctSetActionButtons(ply)
         idActionS1.disabled = true;
 
     /* Set Strat 2 */
-    if(gSetupNbPlayer <= 4)
+    if(fctGetSecondStrat(ply) !== undefined)
     {
         /* find twin */
         secondStrat = fctGetSecondStrat(ply);
@@ -740,7 +721,7 @@ function fctSetActionButtons(ply)
     }
 
     /* Set Pass */
-    if( (idActionS1.disabled == false) || ((idActionS2.disabled == false) &&  (gSetupNbPlayer <= 4)))
+    if( (idActionS1.disabled == false) || ((idActionS2.disabled == false) && secondStrat !== undefined))
     {
         document.getElementById("idActionPass").disabled = true;
     }
@@ -770,10 +751,15 @@ function fctActionTxt()
 
 function FctAction(el)
 {
+    el.classList.toggle("clActionActive");
+    renderActionSelection();
+    fctSaveGame();
+}
+
+function renderActionSelection()
+{
     var s1Played = false;
     var s2Played = false;
-
-    el.classList.toggle("clActionActive");
 
     var idActionS1 = document.getElementById("idActionS1");
     var idActionS2 = document.getElementById("idActionS2");
@@ -782,7 +768,7 @@ function FctAction(el)
     if( idActionS1.classList.contains("clActionActive") || idActionS1.disabled == true)
         s1Played = true;
 
-    if( gSetupNbPlayer <= 4 )
+    if(fctGetSecondStrat(gActivePlayer) !== undefined)
     {
         if(idActionS2.classList.contains("clActionActive") || idActionS2.disabled == true)
             s2Played = true;
@@ -810,81 +796,21 @@ function FctAction(el)
 
 function fctResolveAction()
 {
-    if (gTablePaused) return;
-    var i,a=0;
-    var classStrategyNameText;
-
-    i = gActivePlayer;
-
-    /* In case speaker changed previously */
+    if (gTablePaused || !document.getElementsByClassName("clActionActive").length) return;
     fctLockSpeaker();
-
-    /* Get all active action and resolve each */
-    var clActionActive = document.getElementsByClassName("clActionActive");
-    do
-    {
-        /* Strat action */
-        if( (clActionActive[a].id == "idActionS1") || (clActionActive[a].id == "idActionS2"))
-        {
-            if (clActionActive[a].id == "idActionS1")
-            {
-                classStrategyNameText = document.getElementsByClassName("classStrategyNameText");
-            }
-            else if (clActionActive[a].id == "idActionS2")
-            {
-                i = fctGetSecondStrat(gActivePlayer);
-                classStrategyNameText = document.getElementsByClassName("classStrategy2NameText");
-            }
-
-            /* Plays Strategy */
-            if( strategyList[i][STRATEGY_STATUS] == STRATEGY_AVAILABLE)
-            {
-                /* UPdate table */
-                strategyList[i][STRATEGY_STATUS] = STRATEGY_PLAYED;
-
-                classStrategyNameText[gActivePlayer].textContent = "";
-
-                /* If POLITICS select new SPEAKER */
-                if(i == 3)
-                    fctShowSpeaker(1);
-            }
-        }
-        /* Plays Pass */
-        else if(clActionActive[a].id == "idActionPass")
-        {
-            if(gSetupNbPlayer > 4)
-            {
-                /* Deactive it */
-                var classStrategyFrameCurrent = document.getElementsByClassName("classStrategyFrameCurrent");
-                classStrategyFrameCurrent[0].style.backgroundImage = "none";
-                classStrategyFrameCurrent[0].className = classStrategyFrameCurrent[0].className.replace("Current", "Selected");
-
-                strategyList[i][STRATEGY_STATUS] = STRATEGY_PASSED;
-            }
-            else
-            {
-                if( (strategyList[gActivePlayer][STRATEGY_STATUS] == STRATEGY_PLAYED)
-                 && (strategyList[fctGetSecondStrat(gActivePlayer)][STRATEGY_STATUS] == STRATEGY_PLAYED))
-                {
-                    /* Deactive it */
-                    var classStrategyFrameCurrent = document.getElementsByClassName("classStrategyFrameCurrent");
-                    classStrategyFrameCurrent[0].style.backgroundImage = "none";
-                    classStrategyFrameCurrent[0].className = classStrategyFrameCurrent[0].className.replace("Current", "Selected");
-                    strategyList[gActivePlayer][STRATEGY_STATUS] = STRATEGY_PASSED;
-                    strategyList[fctGetSecondStrat(gActivePlayer)][STRATEGY_STATUS] = STRATEGY_PASSED;
-                }
-            }
-        }
-        /* Other actions */
-        else
-        {
-            /* Nothing to do */
-        }
-
-        a++;
-
-    }while( a < clActionActive.length);
-
+    const second = fctGetSecondStrat(gActivePlayer);
+    const selected = id => document.getElementById(id).classList.contains("clActionActive");
+    const cards = [gActivePlayer, second].filter(index => index !== undefined);
+    cards.forEach((index, pick) => {
+        if (strategyList[index][STRATEGY_STATUS] !== STRATEGY_AVAILABLE ||
+            !selected(pick ? "idActionS2" : "idActionS1")) return;
+        strategyList[index][STRATEGY_STATUS] = STRATEGY_PLAYED;
+        if (index === 3 || (index === 0 && gNaaluStrategy === 3))
+            fctShowSpeaker(1, false);
+    });
+    if (selected("idActionPass") && cards.every(index => strategyList[index][STRATEGY_STATUS] === STRATEGY_PLAYED)) {
+        for (const index of cards) strategyList[index][STRATEGY_STATUS] = STRATEGY_PASSED;
+    }
 
     /* Save player timer */
     gPlayerData[strategyList[gActivePlayer][STRATEGY_PLAYER]][PLAYER_CLOCK] += gCurrentPlayerTimer;
@@ -900,58 +826,24 @@ function fctGetSecondStrat(p)
         if(strategyList[j][STRATEGY_PLAYER] == (strategyList[p][STRATEGY_PLAYER] + STRATEGY_SECONDPICK))
             return j;
     }
-    return 255;
+    return undefined;
 }
 
 function FctNextPlayerAction()
 {
-    var i;
-
-    /* Get next player */
-    var SafeCounter = 0
-    do
-    {
-        SafeCounter++;
-        gActivePlayer++;
-        if(gActivePlayer >= 9)
-        {
+    for (let scanned = 0; scanned < strategyList.length; scanned++) {
+        if (++gActivePlayer === strategyList.length) {
             gActivePlayer = 0;
             gRoundCounter++;
         }
-    }while( SafeCounter <= strategyList.length &&
-        ((strategyList[gActivePlayer][STRATEGY_STATUS] != STRATEGY_AVAILABLE &&
-          strategyList[gActivePlayer][STRATEGY_STATUS] != STRATEGY_PLAYED) ||
-          strategyList[gActivePlayer][STRATEGY_PLAYER] >= 8));
-
-
-    /* Clear Red frame */
-    for(i=0; i < 9; i++)
-        document.getElementsByClassName("classStrategyRankText")[i].style.opacity = 1;
-
-    /* Reset links */
-    var clLink = document.getElementsByClassName("clLink");
-    for(i=0; i < clLink.length; i++)
-        clLink[i].style.opacity = 0;
-
-    /* Not all strategies were played */
-    if (SafeCounter <= strategyList.length)
-    {
+        if (!isActionEligible(gActivePlayer)) continue;
+        renderActionQueue();
         renderActiveActionPlayer();
+        fctClock("on");
         fctSaveGame();
+        return;
     }
-    /* End of turn */
-    else
-    {
-        /* Show all */
-        fctDisplayAll("classStrategyFrame", "table-cell");
-
-        fctStatusPhase();
-
-        /* Reset Frames */
-        fctRstFrames();
-    }
-
-    fctClock('on');
+    fctStatusPhase();
 }
 
 function renderActiveActionPlayer()
@@ -963,10 +855,7 @@ function renderActiveActionPlayer()
         classStrategyFrameCurrent[0].className = classStrategyFrameCurrent[0].className.replace("Current", "Active");
 
     /* Highlight strategy frame */
-    if(gActivePlayer != 0)
-        var classStrategyFrame = document.getElementById(strategyList[gActivePlayer][STRATEGY_NAME]);
-    else
-        var classStrategyFrame = document.getElementById("idNaaluFr");
+    const classStrategyFrame = document.getElementById("idStrategyTable").rows[0].cells[gActivePlayer];
     classStrategyFrame.className = classStrategyFrame.className.replace("Active", "Current");
 
     /* Update sentence */
@@ -987,20 +876,13 @@ function renderActiveActionPlayer()
 
 function fctRstFrames()
 {
-    var classStrategyFrame = document.getElementsByClassName("classStrategyFrameSelected");
-    var classFactionChooser = document.getElementsByClassName("classFactionChooser");
-    for(i=0; i < 9; i++)
-    {
-        var classStrategyFrame = document.getElementsByClassName("classStrategyFrameSelected");
-        if(classStrategyFrame.length > 0)
-        {
-            classStrategyFrame[0].className = classStrategyFrame[0].className.replace("Selected", "");
-        }
-
-        strategyList[i][STRATEGY_PLAYER] = 255;
-        classFactionChooser[i].textContent = "";
-    }
+    const frames = document.getElementById("idStrategyTable").rows[0].cells;
+    strategyList.forEach((card, index) => {
+        card[STRATEGY_PLAYER] = 255;
+        card[STRATEGY_STATUS] = STRATEGY_DISABLED;
+        frames[index].className = "classStrategyFrame";
+        frames[index].style.display = "";
+        frames[index].querySelector(".classFactionChooser").textContent = "";
+    });
+    document.getElementById("idNaaluFr").style.display = "none";
 }
-
-
-

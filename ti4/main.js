@@ -11,24 +11,6 @@ var gSaveFields = null;
 var gReadFields = null;
 const SAVE_KEY = "extracomputer.snapshot";
 
-function readSnapshot(key)
-{
-    try {
-        const data = JSON.parse(localStorage.getItem(key));
-        if (data?.version !== 1 || !data.fields) return null;
-        const fields = data.fields;
-        const count = Number(fields.gSetupNbPlayer);
-        if (!Number.isInteger(count) || count < 1 || count > 8) return null;
-        for (let seat = 0; seat < count; seat++) {
-            if (!factionList[fields["gPlayerData" + seat + PLAYER_FACTION]] ||
-                !playerColorList[fields["gPlayerData" + seat + PLAYER_COLOR]]) return null;
-        }
-        return fields;
-    } catch {
-        return null;
-    }
-}
-
 function toggleTablePause()
 {
     gTablePaused = !gTablePaused;
@@ -208,7 +190,7 @@ function fctOneSecond()
 
   var clock = fctTransformTime(gGameDuration);
 
-  if(gClockRun == 1)
+  if(gClockRun == 1 || gRestoring)
   {
     document.getElementById("idGameDuration").textContent = clock;
 
@@ -283,30 +265,18 @@ Number.prototype.pad = function(size) {
 
 function fctCheckSavedData()
 {
-    if (readSnapshot(SAVE_KEY) || readSnapshot(SAVE_KEY + ".previous")) return true;
-    if (fctLoadItem("NEKROVIRUS") == "010000100101010101000111")
-        if( Math.floor(fctLoadItem("cVERSION")/100) >= Math.floor(cVERSION/100))
-            return true;
-        else
-        {
-            document.getElementById("idNoContinue").style.display = "block";
-            return false;
-        }
-    else
-        return false;
-}
-
-function fctSaveGameXXX()
-{
-    DEBUG("NOSAVE");
+    const recovery = getRecovery();
+    reportRecovery(recovery);
+    return Boolean(recovery.fields || recovery.legacy?.fields);
 }
 
 function fctSaveGame()
 {
-    if (gRestoring) return;
+    if (gRestoring || gSetupNbPlayer < 1 || gSetupNbPlayer > 8) return;
     gSaveFields = {};
     var i;
 
+    fctSaveItem("pending", JSON.stringify(pendingSave()));
     fctSaveItem("records", JSON.stringify(tableRecords));
     fctSaveItem("statusStep", gStatusStep);
     fctSaveItem("draftCount", gPlayerChooseCount);
@@ -361,9 +331,14 @@ function fctSaveGame()
     const fields = gSaveFields;
     gSaveFields = null;
     try {
-        if (readSnapshot(SAVE_KEY))
-            localStorage.setItem(SAVE_KEY + ".previous", localStorage.getItem(SAVE_KEY));
-        localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 1, fields }));
+        if (!validSaveFields(fields)) throw new Error("Invalid checkpoint");
+        const next = JSON.stringify({version: 1, fields});
+        const current = localStorage.getItem(SAVE_KEY);
+        if (next !== current) {
+            if (checkpoint(SAVE_KEY).fields)
+                localStorage.setItem(SAVE_KEY + ".previous", current);
+            localStorage.setItem(SAVE_KEY, next);
+        }
         document.getElementById("idSaveError").hidden = true;
     } catch {
         document.getElementById("idSaveError").hidden = false;
@@ -375,9 +350,9 @@ function fctSaveVP()
     fctSaveGame();
 }
 
-function fctLoadGame()
+function fctLoadGame(fields)
 {
-    gReadFields = readSnapshot(SAVE_KEY) || readSnapshot(SAVE_KEY + ".previous");
+    gReadFields = fields;
     gRestoring = true;
     try {
         restoreGame();
@@ -412,7 +387,7 @@ function restoreGame()
     gRoundCounter = fctLoadItem("gRoundCounter")*1;
     gGameDuration = fctLoadItem("gGameDuration")*1;
     gActivePhase = fctLoadItem("gActivePhase")*1;
-    if(gActivePhase >= PHASE_END) gActivePhase -= PHASE_END;
+    const phase = gActivePhase % PHASE_END;
     gAgendaPhase = fctLoadItem("gAgendaPhase")*1;
     gAgendaStep = fctLoadItem("gAgendaStep")*1;
     gSpeakerPlayerIdx = fctLoadItem("gSpeakerPlayerIdx")*1;
@@ -435,6 +410,7 @@ function restoreGame()
     for(i=0; i< gSetupNbPlayer; i++)
     {
         classPlayerRaceName[i].textContent = getPlayerFaction(i,FACTION_NAME);
+        classSetPlayerFrame[i].classList.remove(...playerColorList);
         w3AddClass(classSetPlayerFrame[i], playerColorList[gPlayerData[i][PLAYER_COLOR]]);
         classSetPlayerFrame[i].style.backgroundImage = 'url('+factionList[gPlayerData[i][PLAYER_FACTION]][FACTION_ICON]+')';
     }
@@ -452,81 +428,53 @@ function restoreGame()
         strategyList[i][STRATEGY_TG] = fctLoadItem("strategyList" + i + STRATEGY_TG)*1;
     }
 
-    if(fctGetPhase() == PHASE_ACTION)
-    {
-        var clStrategyFrame = document.getElementById("idTurnOrderTab").getElementsByClassName("classStrategyFrame");
-        var clFactionChooser = document.getElementById("idTurnOrderTab").getElementsByClassName("classFactionChooser");
-        for(i=0; i< clStrategyFrame.length; i++)
-            w3AddClass(clStrategyFrame[i], "clFrameLoading");
+    const pending = JSON.parse(fctLoadItem("pending") ?? "null");
+    gPreviousSpeaker = pending?.previousSpeaker ?? gSpeakerPlayerIdx;
+    gLastActivity = pending?.lastActivity ?? gGameDuration;
+    gDecisionTimer = pending?.decisionTimer ?? Number(document.getElementById("idOptionDecisionTimer").value);
+    gActivePlayer = Number(fctLoadItem("gActivePlayer"));
+    gStatusStep = Number(fctLoadItem("statusStep"));
+    gPlayerChooseCount = Number(fctLoadItem("draftCount"));
+    strategyList[0][STRATEGY_NAME] = fctLoadItem("strategyNaalu");
+    document.getElementById("idNaaluStrategy").textContent = strategyList[0][STRATEGY_NAME];
+    gNaaluStrategy = pending?.naaluCard ?? 255;
+    renderPhase(gActivePhase >= PHASE_END ? PHASE_END : phase);
 
-        var clFrameLoading = document.getElementById("idTurnOrderTab").getElementsByClassName("clFrameLoading");
-        for(i=0; i< clFrameLoading.length; i++)
-            if ( (strategyList[i][STRATEGY_STATUS] != STRATEGY_DISABLED) && (strategyList[i][STRATEGY_PLAYER] < 8))
-            {
-                /* Naalu */
-                if(i ==0)
-                {
-                    document.getElementById("idNaaluFr").style.display = "table-cell";
-                    strategyList[0][STRATEGY_NAME] = fctLoadItem("strategyNaalu");
-                    document.getElementById("idNaaluStrategy").textContent = strategyList[0][STRATEGY_NAME] ;
-                }
-
-                clFactionChooser[i].textContent = getPlayerFaction(strategyList[i][STRATEGY_PLAYER],FACTION_NAME);
-                clFrameLoading[i].className = clFrameLoading[i].className.replace("classStrategyFrame", "classStrategyFrameSelected");
-
-                var el = document.getElementsByClassName("classFactionIcon");
-                el[i].src = factionList[gPlayerData[strategyList[i][STRATEGY_PLAYER]][PLAYER_FACTION]][FACTION_ICON];
-            }
-
-        fctInitActionPhase();
-
-        for(i=0; i < strategyList.length; i++)
-        {
-            if(strategyList[i][STRATEGY_STATUS] == STRATEGY_PASSED)
-            {
-                clFrameLoading[i].className = clFrameLoading[i].className.replace("Active", "Selected");
-            }
-        }
-
-        for (const frame of Array.from(clFrameLoading))
-            w3RemoveClass(frame, "clFrameLoading");
-
-        gActivePlayer = fctLoadItem("gActivePlayer")*1;
-        if (strategyList[gActivePlayer]?.[STRATEGY_PLAYER] < 8)
-            renderActiveActionPlayer();
-
-        openTab('noButton', 'idTurnOrderTab');
-    }
-    else if (fctGetPhase() == PHASE_STRATEGY)
-    {
-        openTab('noButton', 'idTurnOrderTab');
-
-        const picks = strategyList.map(card => card[STRATEGY_PLAYER]);
-        fctInitStrategyPhase();
-        for (let card = 1; card < picks.length; card++) {
-            if (picks[card] >= gSetupNbPlayer) continue;
-            fctAssignStrategy(card, picks[card]);
-            document.getElementsByClassName("classFactionChooser")[card]
-                .closest("td").className = "classStrategyFrameSelected";
-        }
-        gPlayerChooseCount = Number(fctLoadItem("draftCount") ?? picks.slice(1)
-            .filter(owner => owner < gSetupNbPlayer).length);
-        gActivePlayer = Number(fctLoadItem("gActivePlayer") ?? gSpeakerPlayerIdx);
+    if (phase === PHASE_ACTION) {
+        groupActionCards();
+        renderActionQueue();
+        renderActiveActionPlayer();
+        openTab("noButton", "idTurnOrderTab");
+    } else if (phase === PHASE_STRATEGY) {
+        openTab("noButton", "idTurnOrderTab");
+        renderStrategyPhase();
+        const frames = document.getElementById("idStrategyTable").rows[0].cells;
+        strategyList.forEach((card, index) => {
+            const seat = card[STRATEGY_PLAYER];
+            if (!index || seat >= gSetupNbPlayer) return;
+            frames[index].className = "classStrategyFrameSelected";
+            frames[index].querySelector(".classFactionChooser").textContent = getPlayerFaction(seat, FACTION_NAME);
+            frames[index].querySelector(".classFactionIcon").src = getPlayerFaction(seat, FACTION_ICON);
+            if (!pending && Number(gPlayerData[seat][PLAYER_FACTION]) === NAALU_FACTION)
+                gNaaluStrategy = index;
+        });
         gbEndOfStrategyPhase = gPlayerChooseCount >= gSetupNbPlayer * (gSetupNbPlayer <= 4 ? 2 : 1);
-        if (gbEndOfStrategyPhase) fctDisplayAll("clStratEndButton", "inline");
-        document.getElementById("idPlayerToChoose").textContent =
-            getPlayerFaction(gActivePlayer, FACTION_NAME) + gWord[W_SELECT_STRATEGY][gLang];
+        fctDisplayAll("clStratEndButton", gbEndOfStrategyPhase ? "inline" : "none");
+    } else if (phase === PHASE_STATUS) {
+        document.getElementById("idMecatolFree1").style.display = gAgendaPhase ? "none" : "block";
+        document.getElementById("idMecatolFree2").style.display = gAgendaPhase ? "block" : "none";
+        fctCustodian(gAgendaPhase);
+        renderStatusPhase();
+    } else if (phase === PHASE_AGENDA) {
+        renderAgendaSave(pending?.agenda);
+    } else {
+        openTab("noButton", "idTurnOrderTab");
     }
-    else if (fctGetPhase() == PHASE_STATUS)
-    {
-        fctStatusPhase();
-        if (Number(fctLoadItem("statusStep")) === 1) fctStatusNext();
-    }
-    else if (fctGetPhase() == PHASE_AGENDA)
-    {
-        fctSetPhase(PHASE_AGENDA);
-        fctPrepareAgenda(gAgendaStep);
-    }
+    renderPending(pending);
+    const won = Array.from(clVPCount).slice(0, gSetupNbPlayer)
+        .some(label => Number(label.textContent) >= Number(fctLoadItem("idOptionVPWin")));
+    document.getElementById("idEndButton").style.display = won ? "block" : "";
+    flexFont();
 }
 
 

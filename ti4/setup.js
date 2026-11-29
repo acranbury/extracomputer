@@ -36,11 +36,18 @@ function fctStartScreen(entry)
     }
     else if (entry == 'continue')
     {
+        const recovery = getRecovery();
+        reportRecovery(recovery);
+        if (!recovery.fields) {
+            if (recovery.legacy?.fields) previewLegacySave(recovery.legacy.fields);
+            return;
+        }
+        document.getElementById("idLegacyRecovery").hidden = true;
         /* Show next screen */
         fctShowSetupScreen(255);
         document.getElementById("idStartScreen").style.display = "none";
 
-        fctLoadGame();
+        fctLoadGame(recovery.fields);
 
         document.getElementsByClassName("header")[0].style.display = "flex";
         document.getElementsByClassName("clNavBar")[0].style.display = "flex";

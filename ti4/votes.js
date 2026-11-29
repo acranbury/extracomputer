@@ -102,6 +102,7 @@ window.onclick = function(event) {
 
 function fctNewAgenda()
 {
+    gAgendaStep = 1;
     fctSetPhase(PHASE_AGENDA);
     
     if(document.getElementById("idAgendaPageCheck").checked == true)
@@ -109,7 +110,8 @@ function fctNewAgenda()
         // Show detailed voting page
         document.getElementById("idAgendaStepPage").classList.remove("clDisplayNone");
         document.getElementById("idAgendaVotePage").classList.add("clDisplayNone");
-        openTab("noButton", 'idAgendaTab');
+        renderAgendaSave();
+        fctSaveGame();
     }
     else
     {
@@ -124,6 +126,12 @@ function fctPrepareAgenda(s)
 {
     var i;
     
+    gAgendaStep = s;
+    fctHighlightVote(null);
+    for (const frame of agendaFrames()) {
+        for (const cell of frame.querySelectorAll(".clVotePlayerLineFaction, .clVotePlayerLineInfluence, .clVotePlayerLineNoInfluence"))
+            cell.textContent = "";
+    }
     /* Init table + Exclude Nekro Virus */
     for(i=0; i < 8; i++)
         gPlayerVotes[i] = VOTE_KO;
@@ -137,18 +145,15 @@ function fctPrepareAgenda(s)
     for(i=0; i < e.length;i++)
         e[i].style.color = "white";
         
-    fctShowSpeaker(2);
+    fctShowSpeaker(2, false);
 
     openTab("noButton", 'idAgendaTab');
     document.getElementById("idAgendaNext").style.display = "none";
-    
-    gAgendaStep = s;
     
     if(s == 1) document.getElementById("idAgendaIdx").textContent = gWord[W_FIRST_AGENDA][gLang];
     else document.getElementById("idAgendaIdx").textContent = gWord[W_SECOND_AGENDA][gLang];
     
     fctClock('on');
-    fctSaveItem("gAgendaStep",gAgendaStep);
     fctSaveGame();
 }
 
@@ -277,6 +282,7 @@ function FctNewVote(voteType)
     }
     flexFont();
     fctClock('on');
+    fctSaveGame();
 }
 
 function FctSelectVote(evt)
@@ -284,6 +290,7 @@ function FctSelectVote(evt)
     var idx, i;
     
     /* If already voted, detele previous */
+    if (gVotingPlayer >= gSetupNbPlayer) return;
     if(gPlayerVotes[gVotingPlayer] != VOTE_KO)
     {
         var clVotePlayerLineFaction = document.getElementsByClassName("clVotePlayerLineFaction");
@@ -352,6 +359,7 @@ function FctSelectVote(evt)
         fctSetInfluencePanel("ON", "hidden", "visible");
     else
         fctSetInfluencePanel("ON", "visible", "hidden");
+    fctSaveGame();
 }
 
 
@@ -369,8 +377,8 @@ function FctKeypadInput(input)
             fctSetInfluencePanel("ON", "visible", "hidden");
             break;
         case 255:
+            gPlayerData[gVotingPlayer][PLAYER_INFLUENCE] += Number(output.textContent);
             fctCallPlayerVote();
-            gPlayerData[gVotingPlayer][PLAYER_INFLUENCE] += (output.textContent)*1;
             break;
         /* any other number */
         default:
@@ -380,6 +388,7 @@ function FctKeypadInput(input)
     }
 
     UpdateTotalVotes();
+    fctSaveGame();
 }
 
 function UpdateTotalVotes()
@@ -421,7 +430,7 @@ function UpdateTotalVotes()
 
         classVoteTotalInfluence[0].textContent = InfluenceSum*1;
     }
-    fctClock('on');
+    if (!gRestoring) fctClock('on');
 }
 
 function fctCallPlayerVote()
@@ -431,6 +440,8 @@ function fctCallPlayerVote()
     
     fctSetInfluencePanel("", "hidden", "hidden");
     
+    if (gVotingPlayer !== 255) gPlayerData[gVotingPlayer][PLAYER_CLOCK] += gCurrentPlayerTimer;
+    gCurrentPlayerTimer = 0;
     /* check if all player voted */
     var i=0;
     
@@ -443,10 +454,6 @@ function fctCallPlayerVote()
         /* First voter */
         if (gVotingPlayer == 255)
             gVotingPlayer = gSpeakerPlayerIdx;
-        else
-            gPlayerData[gVotingPlayer][PLAYER_CLOCK] += gCurrentPlayerTimer;
-        
-        gCurrentPlayerTimer = 0;
         gVotingPlayer++;
         if (gVotingPlayer == gSetupNbPlayer)
             gVotingPlayer = 0;
@@ -459,24 +466,20 @@ function fctCallPlayerVote()
     {
         document.getElementById("idPlayerToVote").textContent = gWord[W_END_VOTE][gLang];;
         
-        var e  = document.getElementsByClassName("classVoteTotalInfluence");
-        var max = 0;
-        
-        /* Get max influence */
-        for(i=0; i < e.length;i++)
-            if( (e[i].textContent*1) > max)
-                max = e[i].textContent*1;
-        
-        /* High light the winner(s) */
-        for(i=0; i < e.length;i++)
-            if( (e[i].textContent*1) == max)
-                e[i].style.color = "red";
-        
-        document.getElementById("idAgendaNext").style.display = "block";
+        renderVoteResult();
     }
     flexFont();
 }
 
+
+function renderVoteResult()
+{
+    const totals = Array.from(document.getElementsByClassName("classVoteTotalInfluence"));
+    const max = Math.max(0, ...totals.map(total => Number(total.textContent) || 0));
+    for (const total of totals)
+        total.style.color = Number(total.textContent) === max ? "red" : "white";
+    document.getElementById("idAgendaNext").style.display = "block";
+}
 
 function fctHighlightVote(evt)
 {
@@ -496,7 +499,7 @@ function fctHighlightVote(evt)
 function fctSetInfluencePanel(classMod, keysVisibility, ConfirmVisibility)
 {
     /* Influence panel */
-    if(classMod = "ON")
+    if(classMod === "ON")
     {
         var classVoteInterface = document.getElementsByClassName("classVoteInterface");
         if(classVoteInterface.length > 0)
@@ -557,6 +560,7 @@ function fctProposal(el, type)
     w3AddClass(el, "displayNone");
     flexFont();
     fctClock('on');
+    fctSaveGame();
 }
 
 function fctAgendaNext()
