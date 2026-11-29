@@ -453,11 +453,6 @@ input:checked + .checker:before {
     background-position: center;
     position: left;
 }
-.clVPFactionName{
-    opacity: 0;
-    cursor: pointer;
-}
-
 .clVPButtons{
     opacity: 1;
     /* display: inline-grid;    */
@@ -1179,33 +1174,219 @@ button:disabled{
     font-size: 1.8em;
 }
 
-.clOrderTitle{
-    margin-top: 0.4em;
-    margin-bottom: 0.2em;
+.clStatusObjectives {
+    max-width: 48rem;
+    margin: 0 auto 1rem;
+    padding: .75rem;
+    overflow-wrap: anywhere;
 }
 
-.clFactionStatus{
-    background-repeat: no-repeat;
-    background-size: contain;
-    background-position: center;
-    background-image: url(img/naalu.png);
-    border: solid 4px orange;
-    border-radius: 10px;
-    margin: 0.2em;
-    padding: 0.2em;
+#idStatus1 .clStatusObjectives h3 { font-size: 1.15em; }
+.clStatusObjectives button { height: auto; white-space: normal; }
+
+.clObjectiveCards {
+    --objective-border: #b17814;
+    --objective-top: #ffe187;
+    --objective-bottom: #e9ad32;
+    --objective-ink: #2e200d;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    gap: .75rem;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+}
+
+.clObjectiveCards[data-stage="2"] {
+    --objective-border: #2e618e;
+    --objective-top: #cae9ff;
+    --objective-bottom: #75aee0;
+    --objective-ink: #112d48;
+}
+
+.clObjectiveCards[data-stage="0"] {
+    --objective-border: #6d4084;
+    --objective-top: #f0dcf9;
+    --objective-bottom: #c9a0df;
+    --objective-ink: #311b3b;
+}
+
+.clObjectiveCards li {
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+    gap: .65rem;
+    min-height: 10rem;
+    padding: .75rem;
+    border: 3px solid var(--objective-border);
+    border-radius: .5rem;
+    background: linear-gradient(var(--objective-top), var(--objective-bottom));
+    color: var(--objective-ink);
     text-align: center;
-    width: 8vw;
-    overflow: hidden;
+    text-shadow: none;
+    box-shadow: 0 2px 6px #0005;
 }
 
-.clArrow3{
-    width: 1rem;
-    height: 1rem;
-    margin-left: 0.1rem;
-    margin-right: 0.02rem;
-    display: none;
+.clObjectiveCardPoints {
+    justify-self: center;
+    padding: .15rem .85rem;
+    border: 1px solid currentColor;
+    border-radius: 1rem;
+    background: #fff8;
+    font-size: 1.15rem;
+    font-weight: bold;
+    white-space: nowrap;
 }
 
+.clObjectiveCardClaims {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    justify-content: center;
+    gap: .3rem;
+}
+
+.clObjectiveCardClaims button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: .3rem;
+    border: 2px solid var(--objective-border);
+    border-radius: 50%;
+    background: #222229;
+    box-shadow: 0 2px 4px #0006;
+}
+
+.clObjectiveCardClaims button:hover { background: #45454f; }
+.clObjectiveCardClaims img, #idObjectiveClaimFactions img {
+    width: 1.8rem;
+    height: 1.8rem;
+    object-fit: contain;
+}
+
+.clObjectiveClaimButton {
+    justify-self: center;
+    min-width: 0;
+    padding: .25rem .65rem;
+    font-size: .875rem;
+}
+
+#idObjectiveClaimDialog {
+    box-sizing: border-box;
+    width: min(27rem, calc(100% - 1.5rem));
+    max-height: 85dvh;
+    padding: 1rem;
+    border: 1px solid #758399;
+    border-radius: .5rem;
+    background: #171b25;
+    color: white;
+}
+
+#idObjectiveClaimDialog::backdrop { background: #000a; }
+:is(#idObjectiveClaimDialog, #idObjectiveRevealDialog, #idPhaseScoreDialog) h2 { margin-top: 0; overflow-wrap: anywhere; }
+#idPhaseScoreDialog form { display: grid; gap: .65rem; }
+#idPhaseScoreFaction { text-align: center; font-weight: bold; text-shadow: none; }
+#idPhaseScoreSeat { min-width: 0; margin: 0; padding: 0; border: 0; }
+#idPhaseScoreSeat legend { margin-bottom: .35rem; padding: 0; font-weight: bold; }
+#idPhaseScoreFactions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    gap: .4rem;
+}
+#idPhaseScoreFactions label {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: .25rem;
+    min-height: 4.25rem;
+    padding: .35rem;
+    border: 2px solid var(--faction-color, #7598bd);
+    border-radius: .4rem;
+    background: #142650 url(img/smallspace.png) center / cover;
+    color: white;
+    font: .85rem "Aldrich", sans-serif;
+    text-align: center;
+    text-shadow: 0 1px 3px #000, 0 1px 3px #000;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+#idPhaseScoreFactions input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+#idPhaseScoreFactions img { width: 1.9rem; height: 1.9rem; object-fit: contain; }
+#idPhaseScoreFactions label:hover { background-image: linear-gradient(#ffffff24, #ffffff24), url(img/smallspace.png); }
+#idPhaseScoreFactions label:has(:focus-visible) { outline: 3px solid #1974ba; outline-offset: 2px; }
+#idPhaseScoreFactions label:has(:checked) { box-shadow: inset 0 0 0 2px #ffd282; }
+#idPhaseScoreFactions label:has(:checked)::after {
+    content: "✓";
+    position: absolute;
+    inset: .25rem .35rem auto auto;
+    color: #ffd282;
+}
+.clPhaseScoreButtons { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+#idActionScore { align-self: center; margin-block: .35rem; }
+.clPhaseScoreButton { margin: .35rem; }
+#idObjectiveRevealDialog, #idPhaseScoreDialog {
+    box-sizing: border-box;
+    width: min(38rem, calc(100% - 1rem));
+    max-height: 90dvh;
+    padding: clamp(1rem, 4vw, 2rem);
+    border: 0;
+    background: transparent url(img/frame.png) no-repeat center / 100% 100%;
+    color: #112446;
+}
+:is(#idObjectiveRevealDialog, #idPhaseScoreDialog)::backdrop { background: rgba(1, 3, 31, 0.73); }
+#idObjectiveRevealTitle, #idPhaseScoreTitle {
+    font: 700 clamp(1.2rem, 3vw, 1.6rem) "Aldrich", sans-serif;
+    text-align: center;
+    text-shadow: none;
+}
+#idRevealPrompt { line-height: 1.45; }
+#idRevealPrompt button { display: block; margin-block: .35rem; }
+#idStatusObjectiveEntry form { align-items: end; }
+#idStatusObjectiveEntry label { flex: 1 1 12rem; }
+:is(#idStatusObjectiveEntry, #idPhaseScoreForm) label { min-width: 0; font-weight: bold; }
+#idStatusObjectiveEntry label.clObjectiveCatalogList { flex-basis: 100%; }
+:is(#idStatusObjectiveEntry, #idPhaseScoreForm) :is(input:not([type="radio"]), select) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: .25rem;
+    padding: .45rem;
+    border: 1px solid #527ca6;
+    background: #f5faff;
+    color: #112446;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: normal;
+}
+:is(#idStatusObjectiveEntry, #idPhaseScoreForm) select[size] option { padding: .2rem .35rem; }
+:is(#idObjectiveRevealDialog, #idPhaseScoreDialog) button {
+    min-height: 2.5rem;
+    height: auto;
+    padding: .25rem .65rem;
+    font-size: .95rem;
+    white-space: normal;
+}
+#idObjectiveRevealDialog > button { display: block; margin: .5rem auto 0; }
+#idObjectiveClaimFactions { display: grid; gap: .5rem; margin-bottom: 1rem; }
+#idObjectiveClaimFactions button {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    height: auto;
+    padding: .25rem .5rem;
+    text-align: left;
+    white-space: normal;
+}
+:is(#idObjectiveClaimDialog, #idObjectiveRevealDialog, #idPhaseScoreDialog) :focus-visible { outline: 3px solid #62e7ff; outline-offset: 2px; }
 
 .card-container {
     cursor: pointer;
@@ -1763,11 +1944,13 @@ input[type=number]::-webkit-outer-spin-button {
     align-items: center;
     justify-content: flex-start;
     overflow: visible;
-    gap: .5rem 1rem;
-    padding: .5rem clamp(.5rem, 2vw, 2rem);
-    background: #0e1830;
-    color: #fff;
-    font-size: clamp(1rem, 1.25vw, 1.6rem);
+    gap: .25rem .75rem;
+    padding: .25rem clamp(.5rem, 1.4vw, 1.25rem);
+    border-top: 0;
+    border-bottom: 1px solid #bd8c46;
+    background: linear-gradient(180deg, #142546, #091326);
+    color: #f3e8cc;
+    font-size: clamp(.825rem, 1.05vw, 1rem);
 }
 
 .clNavBar .clClk,
@@ -1776,15 +1959,40 @@ input[type=number]::-webkit-outer-spin-button {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: .375rem .75rem;
+    gap: .25rem .65rem;
 }
 
-.clTableState { flex: 1 1 25rem; }
-#idPhaseFrame { flex-basis: 100%; font-size: 1.2em; }
+.clTableState { flex: 1 1 min(24rem, 100%); }
+#idPhaseFrame { color: #ffe6a8; font: 700 1.05em "Aldrich", sans-serif; }
+.clTableState > span { color: #c3cde0; }
+.clTableState > span strong { color: #fff; }
 #idTableElapsed, #idGameDuration { font-variant-numeric: tabular-nums; }
-#idTablePaused { color: #ffdf92; font-weight: bold; }
-.clNavBar .clClk { width: auto; cursor: auto; }
-.clNavBar .progress { width: 4.5rem; margin: 0; }
+#idTablePaused {
+    flex: 1 0 100%;
+    order: -2;
+    box-sizing: border-box;
+    padding: .3rem .5rem;
+    border: 1px solid #ffdd86;
+    background: #ffcf66;
+    color: #2c1b07;
+    font: 700 1.05rem "Aldrich", sans-serif;
+    text-align: center;
+    text-transform: uppercase;
+}
+.clNavBar.clNavPaused { border-bottom-color: #ffcf66; }
+.clNavPaused #idPauseTable { background: #ffcf66; border-color: #ba7718; }
+#idPausedActionNotice {
+    box-sizing: border-box;
+    margin: 0 0 .5rem;
+    padding: .4rem .65rem;
+    border: 2px solid #ffcf66;
+    background: #4b350f;
+    color: #fff0be;
+    font: 700 1rem "Aldrich", sans-serif;
+    text-align: center;
+}
+.clNavBar .clClk { width: auto; cursor: auto; margin-top: 0; }
+.clNavBar .progress { width: 3.5rem; margin: 0; }
 .clNavBar .clTime:hover { background: transparent; }
 .clNavBar .clAbout { position: relative; background: none; width: auto; height: auto; }
 .clTableMenu {
@@ -1798,7 +2006,6 @@ input[type=number]::-webkit-outer-spin-button {
 }
 
 .clNavBar button,
-.clVPControls button,
 #idLawReference button {
     min-width: 0;
     min-height: 2.5rem;
@@ -1809,29 +2016,42 @@ input[type=number]::-webkit-outer-spin-button {
     border-radius: .25rem;
 }
 
-#idVPMeter { flex-wrap: wrap; gap: .5rem; }
+#idVPMeter { flex-wrap: wrap; gap: .25rem; padding: .25rem .5rem; }
+.clNavBar button { min-height: 2rem; padding: .15em .45em; }
 .clVPPlayerCase {
     display: grid;
-    grid-template-columns: auto 1fr;
-    align-content: start;
+    grid-template-columns: auto auto;
+    align-content: center;
     align-items: center;
-    gap: .25rem .5rem;
+    gap: .1rem .35rem;
     min-width: 0;
     margin: 0;
-    padding: .375rem;
+    padding: .15rem .3rem;
+    border-width: 2px;
+    border-radius: .4rem;
     background: #101a32;
     box-shadow: none;
     cursor: default;
-    font-size: clamp(1rem, 1.15vw, 1.4rem);
+    font-size: clamp(.8rem, 1.05vw, 1.15rem);
 }
-.clVPFactionIcon { width: 1.6em; height: 1.6em; }
-.clVPFactionName { opacity: 1; cursor: inherit; overflow-wrap: anywhere; }
-.clVPControls, .clPassed { grid-column: 1 / -1; }
-.clVPControls { display: flex; justify-content: center; gap: .25rem; }
-.clVPControls button { white-space: nowrap; }
+.clVPPlayerCase.clSpeakerBg { box-shadow: inset 0 -2px #ffcf75; }
+.clVPFactionIcon { width: 1.45em; height: 1.45em; }
+.clVPCount {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 2.75rem;
+    min-height: 2rem;
+    height: auto;
+    padding: .15rem .25rem;
+    border-width: 2px;
+    font-size: 1.15em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.clVPCount::after { content: " VP"; font-size: .6em; }
 #idStrategyTable .classFactionChooser { position: static; overflow-wrap: anywhere; }
 #idStrategyTable .classFactionIcon { margin-top: .25em; }
-.clPassed { color: #ffdf92; font-weight: bold; }
+.clPassed { grid-column: 1 / -1; color: #ffdf92; font-size: .8em; font-weight: bold; }
 .clNavBar :focus-visible,
 #idVPMeter :focus-visible,
 #idTracking :focus-visible,
@@ -1844,14 +2064,38 @@ input[type=number]::-webkit-outer-spin-button {
 
 #idContinuePreview { line-height: 1.5; overflow-wrap: anywhere; }
 #idTracking {
+    position: fixed;
+    z-index: 21;
+    inset: 0;
+    box-sizing: border-box;
+    width: min(48rem, calc(100% - 1.5rem));
+    max-height: 80dvh;
+    margin: auto;
+    overflow: auto;
     padding: .75rem;
+    border: 1px solid #758399;
+    border-radius: .5rem;
+    box-shadow: 0 .5rem 2rem #0009;
     background: #101a32;
     color: white;
 }
-#idTracking form { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .5rem; }
-#idTracking label { max-width: 100%; }
-#idTracking input, #idTracking select { box-sizing: border-box; max-width: 100%; }
-#idTracking summary, .clTableMenu button, .clAbout summary { cursor: pointer; }
+#idTracking form, #idStatusObjectiveEntry form { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .5rem; }
+#idTracking label, #idStatusObjectiveEntry label { max-width: 100%; }
+#idTracking input, #idTracking select, #idStatusObjectiveEntry :is(input, select) { box-sizing: border-box; max-width: 100%; }
+#idTracking:not([open]) { display: none; }
+#idTracking[open] ~ #idModalObj { z-index: 22; }
+.clTrackingHeader {
+    position: sticky;
+    top: -.75rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    padding-block: .25rem;
+    background: #101a32;
+}
+.clTrackingHeader h2 { margin: 0; }
+.clTableMenu button, .clAbout summary { cursor: pointer; }
 #idLawReference {
     max-width: min(32rem, 85vw);
     max-height: 75vh;
@@ -1862,12 +2106,13 @@ input[type=number]::-webkit-outer-spin-button {
 #idLawReference li { padding-block: .25em; }
 
 @media (max-width: 640px) {
-    .clNavBar { gap: .35rem .6rem; font-size: .875rem; }
-    .clTableState { flex-basis: 100%; gap: .25rem .6rem; }
-    .clNavBar .progress { width: 3.75rem; }
-    .clTableLinks { gap: .375rem; }
-    #idVPMeter > .clVPPlayerCase { box-sizing: border-box; width: calc(50% - .25rem); }
-    .clVPControls button { min-width: 2.4rem; }
+    :is(#idStatusObjectiveEntry, #idPhaseScoreForm) select[size] { max-height: 10rem; }
+    .clNavBar { gap: .2rem .45rem; font-size: .8rem; }
+    .clTableState { order: -1; flex-basis: 100%; gap: .2rem .45rem; }
+    .clNavBar .clClk { gap: .2rem .35rem; }
+    .clNavBar .clTime { margin-left: 0; font-size: 1.15em; }
+    .clNavBar .progress { width: 3rem; }
+    .clTableLinks { gap: .2rem; }
     .clStartButton { width: 100%; }
     #idPlayerFocus { flex-wrap: wrap; }
     #idPlayerFocus .clFocusBlockH { flex-wrap: wrap; gap: .375rem; }
@@ -1914,3 +2159,11 @@ input[type=number]::-webkit-outer-spin-button {
 [class*="classVoteFrameSelected"] .classVoteName::before {
     content: "✓ ";
 }
+
+#idTracking :is(label, output, li) { overflow-wrap: anywhere; }
+#idTracking label { min-width: 0; }
+#idTracking button { white-space: normal; }
+#idTracking form { align-items: center; }
+#idTracking :is(select, input) { color: inherit; background: #161d27; }
+#idObjList { max-height: 65vh; overflow-y: auto; }
+#idObjList button { height: auto; white-space: normal; max-width: calc(100% - 10px); }

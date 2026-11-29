@@ -5,14 +5,14 @@ const tableLabels = {
     next: ["Next", "Suivante", "Als Nächstes", "Следующая", "Siguiente", "下一位", "Następna"],
     elapsed: ["Turn time", "Temps du tour", "Zugzeit", "Время хода", "Tiempo de turno", "回合用时", "Czas tury"],
     passed: ["Passed", "A passé", "Gepasst", "Пас", "Ha pasado", "已跳过", "Spasowano"],
-    pause: ["Pause table", "Mettre en pause", "Tisch pausieren", "Пауза", "Pausar mesa", "暂停游戏", "Wstrzymaj grę"],
-    resume: ["Resume table", "Reprendre", "Tisch fortsetzen", "Продолжить", "Reanudar mesa", "继续游戏", "Wznów grę"],
-    paused: ["Table paused", "Partie en pause", "Tisch pausiert", "Игра на паузе", "Mesa en pausa", "游戏已暂停", "Gra wstrzymana"],
+    pause: ["Pause", "Pause", "Pause", "Пауза", "Pausar", "暂停", "Wstrzymaj"],
+    resume: ["Resume", "Reprendre", "Fortsetzen", "Продолжить", "Reanudar", "继续", "Wznów"],
+    paused: ["Paused", "En pause", "Pausiert", "На паузе", "En pausa", "已暂停", "Wstrzymano"],
     objectives: ["Objectives", "Objectifs", "Ziele", "Цели", "Objetivos", "目标", "Cele"],
+    scoreVP: ["Score VP", "Marquer des PV", "Siegpunkte buchen", "Начислить ПО", "Anotar PV", "记录胜利点", "Zapisz PZ"],
     laws: ["Law reference", "Liste des lois", "Gesetzesübersicht", "Список законов", "Lista de leyes", "法律参考", "Lista praw"],
     history: ["Score history", "Historique des scores", "Punkteverlauf", "История очков", "Historial de puntos", "得分记录", "Historia punktów"],
     allSeats: ["All factions", "Toutes les factions", "Alle Fraktionen", "Все фракции", "Todas las facciones", "所有势力", "Wszystkie frakcje"],
-    adjustment: ["Score adjustment", "Ajustement du score", "Punktekorrektur", "Корректировка очков", "Ajuste de puntos", "分数调整", "Korekta punktów"],
     close: ["Close", "Fermer", "Schließen", "Закрыть", "Cerrar", "关闭", "Zamknij"],
     menu: ["Menu", "Menu", "Menü", "Меню", "Menú", "菜单", "Menu"],
     options: ["Options", "Options", "Optionen", "Настройки", "Opciones", "设置", "Opcje"],
@@ -66,13 +66,21 @@ function renderTableHeader()
 {
     const active = tableActiveSeat();
     const next = tableNextSeat(active);
-    document.getElementById("idTableActive").textContent = active === undefined ? "—" : getPlayerFaction(active, FACTION_NAME);
-    document.getElementById("idTableNext").textContent = next === undefined ? "—" : getPlayerFaction(next, FACTION_NAME);
-    document.getElementById("idTableElapsed").textContent = active === undefined ? "—" : fctTransformTime(gCurrentPlayerTimer);
+    for (const [id, value] of [
+        ["idTableActive", active === undefined ? undefined : getPlayerFaction(active, FACTION_NAME)],
+        ["idTableNext", next === undefined ? undefined : getPlayerFaction(next, FACTION_NAME)],
+        ["idTableElapsed", active === undefined ? undefined : fctTransformTime(gCurrentPlayerTimer)]
+    ]) {
+        const label = document.getElementById(id);
+        label.textContent = value ?? "—";
+        label.parentElement.hidden = value === undefined;
+    }
     document.getElementById("idPauseTable").textContent = tableLabel(gClockRun === 1 ? "pause" : "resume");
     document.getElementById("idDecisionReset").disabled = gClockRun !== 1;
     const paused = document.getElementById("idTablePaused");
-    paused.hidden = gClockRun === 1;
+    paused.hidden = !gTablePaused;
+    document.getElementById("idPausedActionNotice").hidden = !gTablePaused;
+    document.querySelector(".clNavBar").classList.toggle("clNavPaused", gTablePaused);
     if (paused.textContent !== tableLabel("paused")) paused.textContent = tableLabel("paused");
 
     document.querySelectorAll(".clPassed").forEach((label, seat) => {
@@ -93,13 +101,25 @@ function updatePauseControls()
     });
 }
 
-function openTableRecords(focusId)
+let tableRecordsOpener;
+
+function openTableRecords(focusId = "idTrackingTitle")
 {
     const panel = document.getElementById("idTracking");
-    panel.open = true;
-    const focus = focusId ? document.getElementById(focusId) : panel.querySelector("summary");
+    if (!panel.open) {
+        tableRecordsOpener = document.activeElement;
+        panel.show();
+    }
+    const focus = document.getElementById(focusId);
     focus.focus({preventScroll: true});
-    focus.scrollIntoView({block: "center"});
+    focus.scrollIntoView({block: "nearest"});
+}
+
+function closeTableRecords()
+{
+    document.getElementById("idTracking").close();
+    tableRecordsOpener?.focus();
+    tableRecordsOpener = undefined;
 }
 
 function openScoreHistory(seat)

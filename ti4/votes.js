@@ -55,6 +55,7 @@ function votesInit()
     {
         cln = itm.cloneNode(true);
         cln.textContent = gSecretObj[i][gLang];
+        cln.dataset.secret = "secret-" + i;
         document.getElementById("idObjList").appendChild(cln);
     }
     /* hide template */
@@ -330,7 +331,7 @@ function FctSelectVote(evt)
     }
     else if(evt.getElementsByClassName("classVoteName")[0].textContent == gWord[W_ADD_OBJECTIVE][gLang])
     {
-        idModalObj.style.display = "block";
+        openSecretObjectivePicker();
         gNewVoteElement = evt;
     }
     else if(evt.getElementsByClassName("classVoteName")[0].textContent == gWord[W_ADD_STRATEGY][gLang])
