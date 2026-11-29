@@ -107,15 +107,17 @@
                 <span class="_cn">开始新游戏</span>
                 <span class="_pl">Nowa gra</span>
             </button>
-            <p id="idNoContinue">
-                <span class="_en">Saved game from previous version is not compatible</span>
-                <span class="_fr">La sauvegarde de la version précédente n'est pas compatible</span>
-                <span class="_de">Gespeicherte Spiele von Vorgängerversionen sind nicht kompatibel</span>
-                <span class="_ru">Сохраненная игра из предыдущей версии не поддерживается</span>
-                <span class="_sp">Juegos guardados de una version previa, no son compatibles</span>
-                <span class="_cn">不兼容之前版本的存档</span>
-                <span class="_pl">Zapisana gra z poprzedniej wersji nie jest kompatybilna</span>
-            </p>
+            <p id="idNoContinue" role="status"></p>
+            <button id="idLegacyExport" type="button" onclick="exportLegacySave()" hidden>Export original legacy save</button>
+            <form id="idLegacyRecovery" hidden>
+                <p id="idLegacySummary"></p>
+                <p>Review card ownership before migrating this save. The original save will be kept.</p>
+                <div id="idLegacyCards"></div>
+                <label>Current seat <select name="activeSeat"></select></label>
+                <p role="status"></p>
+                <button type="submit">Migrate and continue</button>
+                <button type="button" onclick="this.form.hidden = true">Cancel</button>
+            </form>
             <button id="idContinueButton" class="clStartButton" onclick="fctStartScreen('continue')">
                 <span class="_en">Continue game</span>
                 <span class="_fr">Continuer partie</span>
@@ -1029,7 +1031,7 @@
 
             <span id="idInflu0" class="clInfluPlayerCase">
                 <label class="clInfluFactionIcon"><label class="clInfluFactionName">Sol</label></label>
-                <input class="clInfluCount" type="number" value="00"></input>
+                <input class="clInfluCount" type="number" onchange="fctSaveGame()" value="00"></input>
                 <!-- <span class="clInfluButtons"> -->
                     <!-- <span class="clInfluButton" onclick="fctInfluEdit(this, 1)">+</span> -->
                     <!-- <span class="clInfluButton" onclick="fctInfluEdit(this, -1)">-</span> -->
@@ -1038,37 +1040,37 @@
             <img class="clArrow2" src="ti4/img/arrow2.png"></img>
             <span id="idInflu1" class="clInfluPlayerCase">
                 <label class="clInfluFactionIcon"><label class="clInfluFactionName">Sol</label></label>
-                <input class="clInfluCount" type="number" value="00"></input>
+                <input class="clInfluCount" type="number" onchange="fctSaveGame()" value="00"></input>
             </span>
             <img class="clArrow2" src="ti4/img/arrow2.png"></img>
             <span id="idInflu2" class="clInfluPlayerCase">
                 <label class="clInfluFactionIcon"><label class="clInfluFactionName">Sol</label></label>
-                <input class="clInfluCount" type="number" value="00"></input>
+                <input class="clInfluCount" type="number" onchange="fctSaveGame()" value="00"></input>
             </span>
             <img class="clArrow2" src="ti4/img/arrow2.png"></img>
             <span id="idInflu3" class="clInfluPlayerCase">
                 <label class="clInfluFactionIcon"><label class="clInfluFactionName">Sol</label></label>
-                <input class="clInfluCount" type="number" value="00"></input>
+                <input class="clInfluCount" type="number" onchange="fctSaveGame()" value="00"></input>
             </span>
             <img class="clArrow2" src="ti4/img/arrow2.png"></img>
             <span id="idInflu4" class="clInfluPlayerCase">
                 <label class="clInfluFactionIcon"><label class="clInfluFactionName">Sol</label></label>
-                <input class="clInfluCount" type="number" value="00"></input>
+                <input class="clInfluCount" type="number" onchange="fctSaveGame()" value="00"></input>
             </span>
             <img class="clArrow2" src="ti4/img/arrow2.png"></img>
             <span id="idInflu5" class="clInfluPlayerCase">
                 <label class="clInfluFactionIcon"><label class="clInfluFactionName">Sol</label></label>
-                <input class="clInfluCount" type="number" value="00"></input>
+                <input class="clInfluCount" type="number" onchange="fctSaveGame()" value="00"></input>
             </span>
             <img class="clArrow2" src="ti4/img/arrow2.png"></img>
             <span id="idInflu6" class="clInfluPlayerCase">
                 <label class="clInfluFactionIcon"><label class="clInfluFactionName">Sol</label></label>
-                <input class="clInfluCount" type="number" value="00"></input>
+                <input class="clInfluCount" type="number" onchange="fctSaveGame()" value="00"></input>
             </span>
             <img class="clArrow2" src="ti4/img/arrow2.png"></img>
             <span id="idInflu7" class="clInfluPlayerCase">
                 <label class="clInfluFactionIcon"><label class="clInfluFactionName">Sol</label></label>
-                <input class="clInfluCount" type="number" value="00"></input>
+                <input class="clInfluCount" type="number" onchange="fctSaveGame()" value="00"></input>
             </span>
           </div>
           <br/>
@@ -2182,6 +2184,7 @@
     <!-- Files -->
     <script src="ti4/ti4.js"></script>
     <script src="ti4/lang.js"></script>
+    <script src="ti4/recovery.js"></script>
     <script src="ti4/main.js"></script>
     <script src="ti4/setup.js"></script>
     <script src="ti4/strategies.js"></script>

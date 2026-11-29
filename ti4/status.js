@@ -68,47 +68,34 @@ function fctInfluInit()
 
 function fctStatusPhase()
 {  
-    var i,j;
-    var bFirstFaction = false;
-    
+    gStatusStep = 0;
     fctSetPhase(PHASE_STATUS);
+    renderStatusPhase();
+    fctSaveGame();
+}
+
+function renderStatusPhase()
+{
+    const seen = new Set();
+    const frames = document.getElementsByClassName("clFactionStatus");
+    const arrows = document.getElementsByClassName("clArrow3");
     openTab('noButton', 'idStatusTab');
     
-    document.getElementById("idStatus1").style.display = "block";
-    document.getElementById("idStatus2").style.display = "none";
-    gStatusStep = 0;
+    document.getElementById("idStatus1").style.display = gStatusStep === 0 ? "block" : "none";
+    document.getElementById("idStatus2").style.display = gStatusStep === 1 ? "block" : "none";
     document.getElementById("idRevealPrompt").hidden = tableRecords.reveals.includes(gTurnCounter);
-    
-    /* Show faction initiative bar */
-    var clFactionStatus = document.getElementsByClassName("clFactionStatus");
-    var clArrow3 = document.getElementsByClassName("clArrow3");
-    for(i=0; i<clFactionStatus.length; i++)
-    {
-        // If strategy is assigned
-        if(strategyList[i][STRATEGY_PLAYER] < 8)
-        {
-            clFactionStatus[i].style.display = "inline";
-            clFactionStatus[i].style.borderColor = playerColorList[gPlayerData[strategyList[i][STRATEGY_PLAYER]][PLAYER_COLOR]];
-            clFactionStatus[i].style.backgroundImage = 'url('+factionList[gPlayerData[strategyList[i][STRATEGY_PLAYER]][PLAYER_FACTION]][FACTION_ICON]+')';
-            clFactionStatus[i].textContent = getPlayerFaction(strategyList[i][STRATEGY_PLAYER],FACTION_SHORTNAME);
-            if (bFirstFaction == true) 
-                clArrow3[i].style.display = "block"
-            else
-                bFirstFaction = true;
-            // Remove duplicate
-            for(j=i+1; j<strategyList.length; j++)
-                if(strategyList[i][STRATEGY_PLAYER] == strategyList[j][STRATEGY_PLAYER])
-                    strategyList[j][STRATEGY_PLAYER] = 255;
-        }
-        // Hide
-        else
-        {
-            clFactionStatus[i].style.display = "none";
-            //if (i< clArrow3.length) 
-                clArrow3[i].style.display = "";
-        }
-    }
-    fctSaveGame();
+
+    strategyList.forEach((card, index) => {
+        const seat = card[STRATEGY_PLAYER] % STRATEGY_SECONDPICK;
+        const visible = seat < gSetupNbPlayer && !seen.has(seat);
+        frames[index].style.display = visible ? "inline" : "none";
+        arrows[index].style.display = visible && seen.size ? "block" : "";
+        if (!visible) return;
+        seen.add(seat);
+        frames[index].style.borderColor = playerColorList[gPlayerData[seat][PLAYER_COLOR]];
+        frames[index].style.backgroundImage = 'url(' + getPlayerFaction(seat, FACTION_ICON) + ')';
+        frames[index].textContent = getPlayerFaction(seat, FACTION_SHORTNAME);
+    });
 }
 
 function fctStatusNext()
@@ -169,6 +156,7 @@ function fctMecatolRex(s)
             gAgendaPhase = 0;
         }
     }
+    if (s === 2) fctSaveGame();
 }
 
 function fctCustodian(i)
