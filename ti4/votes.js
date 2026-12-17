@@ -108,59 +108,9 @@ function fctNewAgenda()
     gAgendaStep = 1;
     fctSetPhase(PHASE_AGENDA);
     
-    if(document.getElementById("idAgendaPageCheck").checked == true)
-    {
-        // Show detailed voting page
-        gCurrentPlayerTimer = 0;
-        document.getElementById("idAgendaStepPage").classList.remove("clDisplayNone");
-        document.getElementById("idAgendaVotePage").classList.add("clDisplayNone");
-        renderAgendaSave();
-        fctSaveGame();
-    }
-    else
-    {
-        // Show voting system
-        document.getElementById("idAgendaStepPage").classList.add("clDisplayNone");
-        document.getElementById("idAgendaVotePage").classList.remove("clDisplayNone");
-        fctPrepareAgenda(1);
-    }
-}
-
-function fctPrepareAgenda(s)
-{
-    var i;
-    
-    gAgendaVoting = false;
-    gAgendaStep = s;
-    fctHighlightVote(null);
-    for (const frame of agendaFrames()) {
-        for (const cell of frame.querySelectorAll(".clVotePlayerLineFaction, .clVotePlayerLineInfluence, .clVotePlayerLineNoInfluence"))
-            cell.textContent = "";
-    }
-    /* Init table + Exclude Nekro Virus */
-    for(i=0; i < 8; i++)
-        gPlayerVotes[i] = VOTE_KO;
-    
-    gVotingPlayer = 255;
     gCurrentPlayerTimer = 0;
-    document.getElementById("idAgendaNext").style.display = "none";
-    
-    document.getElementById("idPlayerToVote").textContent = gWord[W_END_VOTE][gLang];
-
-    /* Reset style */
-    var e  = document.getElementsByClassName("classVoteTotalInfluence"); 
-    for(i=0; i < e.length;i++)
-        e[i].style.color = "white";
-        
+    renderAgendaSave();
     fctShowSpeaker(2, false);
-
-    openTab("noButton", 'idAgendaTab');
-    document.getElementById("idAgendaNext").style.display = "none";
-    
-    if(s == 1) document.getElementById("idAgendaIdx").textContent = gWord[W_FIRST_AGENDA][gLang];
-    else document.getElementById("idAgendaIdx").textContent = gWord[W_SECOND_AGENDA][gLang];
-    
-    fctClock('on');
     fctSaveGame();
 }
 
@@ -580,15 +530,12 @@ function fctProposal(el, type)
 function fctAgendaNext()
 {
     if (gTablePaused) return;
-    if(gAgendaStep == 1)
-        fctPrepareAgenda(2);
-    else
-        fctAgendaEnd();
+    if (gAgendaVoting && gVotingPlayer === 255) openAgendaReveal(true);
 }
 
 function fctAgendaEnd()
 {
-    if (gTablePaused) return;
+    if (gTablePaused || agendaInProgress()) return;
     openTab('noButton', 'idTurnOrderTab');
     fctNewTurn();
 }
@@ -597,10 +544,12 @@ filterSelection("all")
 function filterSelection(c) {
   var x, i;
   x = document.getElementsByClassName("filterDiv");
+  const onMap = gameMapPlanets();
   if (c == "all") c = "";
   // Add the "show" class (display:block) to the filtered elements, and remove the "show" class from the elements that are not selected
   for (i = 0; i < x.length; i++) {
     w3RemoveClass(x[i], "showflex");
+    if (onMap && !onMap.has(x[i].textContent)) continue;
     if ((x[i].className.indexOf(c) > -1) && (x[i].className.indexOf("displayNone") == -1)) w3AddClass(x[i], "showflex");
   }
 }

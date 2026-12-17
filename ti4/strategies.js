@@ -151,6 +151,7 @@ function fctSetPhase(p)
 
 function renderPhase(p)
 {
+    renderActiveLawReminder(p);
     var t = tableLabel("round") + " " + gTurnCounter;
     var ph;
     switch(p)

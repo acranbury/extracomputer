@@ -10,7 +10,8 @@ const tableLabels = {
     paused: ["Paused", "En pause", "Pausiert", "На паузе", "En pausa", "已暂停", "Wstrzymano"],
     objectives: ["Objectives", "Objectifs", "Ziele", "Цели", "Objetivos", "目标", "Cele"],
     scoreVP: ["Score VP", "Marquer des PV", "Siegpunkte buchen", "Начислить ПО", "Anotar PV", "记录胜利点", "Zapisz PZ"],
-    laws: ["Law reference", "Liste des lois", "Gesetzesübersicht", "Список законов", "Lista de leyes", "法律参考", "Lista praw"],
+    laws: ["Politics", "Politique", "Politik", "Политика", "Política", "政治", "Polityka"],
+    lawCatalog: ["Law reference", "Liste des lois", "Gesetzesübersicht", "Список законов", "Lista de leyes", "法律参考", "Lista praw"],
     history: ["Score history", "Historique des scores", "Punkteverlauf", "История очков", "Historial de puntos", "得分记录", "Historia punktów"],
     allSeats: ["All factions", "Toutes les factions", "Alle Fraktionen", "Все фракции", "Todas las facciones", "所有势力", "Wszystkie frakcje"],
     close: ["Close", "Fermer", "Schließen", "Закрыть", "Cerrar", "关闭", "Zamknij"],
@@ -28,6 +29,14 @@ function tableLabel(key)
     return tableLabels[key][gLang] ?? tableLabels[key][L_EN];
 }
 
+function tableFactionIcon(seat)
+{
+    const icon = document.createElement("img");
+    icon.src = getPlayerFaction(seat, FACTION_ICON);
+    icon.alt = "";
+    return icon;
+}
+
 function tablePhaseName(phase)
 {
     if (phase === PHASE_INIT) return tableLabel("setup");
@@ -41,6 +50,8 @@ function tableActiveSeat()
     if (gActivePhase === PHASE_STRATEGY && !gbEndOfStrategyPhase &&
         gActivePlayer < gSetupNbPlayer && document.getElementById("idSetSpeaker").style.display !== "block")
         return gActivePlayer;
+    const agenda = agendaInProgress();
+    if (agenda) return agendaNextVoter(agenda);
     if (gActivePhase === PHASE_AGENDA && gVotingPlayer < gSetupNbPlayer &&
         gAgendaVoting)
         return gVotingPlayer;
@@ -57,8 +68,10 @@ function tableNextSeat(active)
     } else if (gActivePhase === PHASE_STRATEGY) {
         const picks = gSetupNbPlayer <= 4 ? 2 * gSetupNbPlayer : gSetupNbPlayer;
         if (gPlayerChooseCount + 1 < picks) return (active + 1) % gSetupNbPlayer;
-    } else if (gActivePhase === PHASE_AGENDA && active !== gSpeakerPlayerIdx) {
-        return (active + 1) % gSetupNbPlayer;
+    } else if (gActivePhase === PHASE_AGENDA) {
+        const agenda = agendaInProgress();
+        if (agenda) return agenda.order.filter(seat => agenda.ballots[seat] === null)[1];
+        if (active !== gSpeakerPlayerIdx) return (active + 1) % gSetupNbPlayer;
     }
 }
 
@@ -77,6 +90,7 @@ function renderTableHeader()
     }
     document.getElementById("idPauseTable").textContent = tableLabel(gClockRun === 1 ? "pause" : "resume");
     document.getElementById("idDecisionReset").disabled = gClockRun !== 1;
+    renderAgendaToolbarAction();
     const paused = document.getElementById("idTablePaused");
     paused.hidden = !gTablePaused;
     document.getElementById("idPausedActionNotice").hidden = !gTablePaused;
@@ -117,6 +131,7 @@ function openTableRecords(focusId = "idTrackingTitle")
 
 function closeTableRecords()
 {
+    clearSecretDrafts();
     document.getElementById("idTracking").close();
     tableRecordsOpener?.focus();
     tableRecordsOpener = undefined;
@@ -132,7 +147,8 @@ function openScoreHistory(seat)
 function openLawReference()
 {
     const dialog = document.getElementById("idLawReference");
-    dialog.querySelector("ul").replaceChildren(...gLaw.map(law => {
+    renderPoliticalHistory();
+    document.getElementById("idLawCatalog").replaceChildren(...gLaw.map(law => {
         const item = document.createElement("li");
         item.textContent = law[gLang] || law[L_EN];
         return item;

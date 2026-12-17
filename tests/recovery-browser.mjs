@@ -178,6 +178,7 @@ await run(`FctSelectVote(agendaFrames()[0]); FctKeypadInput(3); FctKeypadInput(2
 assert.equal(await run('gVotingPlayer'),3);
 assert.equal(await run('gPlayerData[2][PLAYER_INFLUENCE]'),6);
 const pendingVote=await run('saveAgenda()');
+const legacyMidVoteCheckpoint = await run('localStorage.getItem(SAVE_KEY)');
 assert.equal(await run("document.getElementById('idSaveError').hidden"),true);
 await reload(); await run(start);
 assert.deepEqual(await run('saveAgenda()'),pendingVote);
@@ -213,7 +214,32 @@ assert.equal(await run('gPlayerData[0][PLAYER_CLOCK]'), 11 + frozen[2]);
 await run(`FctSelectVote(agendaFrames().at(-1)); FctKeypadInput(255); FctKeypadInput(255)`);
 assert.equal(await run('gVotingPlayer'),255);
 assert.equal(await run('document.getElementById("idTableActive").textContent'), '—');
-console.log('delayed clock, inactivity dismissal, pause checkpoint and single vote credit passed');
+await run(`document.getElementById("idAgendaNext").click();
+    const importForm = document.getElementById("idAgendaRevealForm");
+    document.querySelector('#idAgendaCardList input[value="custom"]').click();
+    importForm.elements.card.value = "Recovered agenda";
+    importForm.requestSubmit()`);
+assert.deepEqual(await run('politicalAgendas()[0].ballots'),
+    [{choice:null,votes:0},{choice:null,votes:0},{choice:'For',votes:3},{choice:'Against',votes:2}]);
+assert.equal(await run('gPlayerData[2][PLAYER_INFLUENCE]'), 6);
+assert.equal(await run('gAgendaVoting'), false);
+console.log('delayed clock, pause checkpoint, single vote credit and legacy ballot import passed');
+await run(`localStorage.setItem(SAVE_KEY, ${JSON.stringify(legacyMidVoteCheckpoint)})`);
+await reload(); await run(start);
+await run(`toggleTablePause();
+    document.getElementById("idAgendaToolbarAction").click();
+    const midVoteForm = document.getElementById("idAgendaRevealForm");
+    midVoteForm.elements.search.value = "Mutiny";
+    midVoteForm.elements.search.dispatchEvent(new Event("input"));
+    document.querySelector("#idAgendaCardList input").click();
+    midVoteForm.requestSubmit()`);
+assert.deepEqual(await run('agendaInProgress().ballots'), [null,null,{choice:'For',votes:3},null]);
+assert.equal(await run('tableActiveSeat()'), 3);
+assert.equal(await run('gPlayerData[2][PLAYER_INFLUENCE]'), 6);
+await reload(); await run(start);
+assert.equal(await run('tableActiveSeat()'), 3);
+assert.equal(await run('document.getElementById("idPoliticalAgenda").checkVisibility()'), true);
+console.log('resumed legacy vote can attach an agenda before the remaining ballots');
 
 await run(set(makeFixture(4,false)));
 await run(start);
@@ -245,6 +271,10 @@ assert.equal(await run('document.getElementById("idPauseTable").textContent'), '
 assert.equal(await run('document.querySelector("#idVPMeter .clVPFactionName")'), null);
 assert.equal(await run('document.getElementById("idPhaseScoreFaction").textContent'), await run('getPlayerFaction(tableActiveSeat(), FACTION_NAME)'));
 assert.match(await run('getComputedStyle(document.getElementById("idPhaseScoreDialog")).backgroundImage'), /frame\.png/);
+for (const source of ['Custodians token', 'Imperial — Mecatol Rex']) {
+    assert.ok(await run(`[...document.getElementById("idPhaseScoreForm").elements.objective.options]
+        .some(option => option.value === ${JSON.stringify('named:' + source)})`));
+}
 const actionSources = await run(`[...document.querySelectorAll('#idPhaseScoreForm optgroup')].map(group => [group.label, group.children.length])`);
 assert.deepEqual(actionSources.slice(0, 2), [['Secret objectives', 12], ['Public objectives via Imperial or an equivalent effect', 1]]);
 assert.ok(actionSources.some(([name]) => name === 'Promissory note'));
@@ -331,6 +361,11 @@ await run(`document.querySelector('#idAgendaTab .clPhaseScoreButton').click();
 assert.equal(await run('trackedScoreTotal(2)'), 0);
 assert.equal(await run('tableRecords.scores.at(-1).points'), -1);
 console.log('phase-specific VP sources, faction selection outside Action, and VP losses passed');
+const failCheckpointWrites = () => run(`window.writeCheckpoint = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+        if (key === SAVE_KEY) throw Error("Simulated write failure");
+        return writeCheckpoint.call(this, key, value);
+    }`);
 const statusFixture = `(() => {
     const fields = ${makeFixture(4,false,4)};
     fields.statusStep = '0';
@@ -362,6 +397,12 @@ await run(`document.querySelector('#status-objective-sway-the-council .clObjecti
     document.querySelector('#idObjectiveClaimFactions [data-seat="1"]').click()`);
 assert.equal(await run('tableRecords.scores[1].objective'), 'sway-the-council');
 assert.equal(await run('document.getElementById("idTracking").checkVisibility()'), false);
+const visibleClaims = () => run(`({
+    totals: [...document.querySelectorAll('#idVPMeter .clVPCount')].slice(0,3).map(button => button.textContent),
+    seats: [...document.querySelectorAll('#status-objective-sway-the-council [data-seat]')].map(button => button.dataset.seat)
+})`);
+assert.deepEqual(await visibleClaims(), {totals: ['01','01','00'], seats: ['0','1']});
+await run('openTableRecords()');
 await run(`(() => {
     const form = document.getElementById('idRecordScore');
     form.elements.seat.value = '1';
@@ -377,10 +418,15 @@ await run(`document.querySelector('#idScoreHistory li:nth-child(2) button').clic
     document.querySelector('#idRecordScore [name=seat]').value = '2';
     document.getElementById('idRecordScore').requestSubmit()`);
 assert.deepEqual(await run('[0,1,2].map(trackedScoreTotal)'), [1,0,1]);
+assert.deepEqual(await visibleClaims(), {totals: ['01','00','01'], seats: ['0','2']});
+await reload(); await run(start);
+assert.deepEqual(await visibleClaims(), {totals: ['01','00','01'], seats: ['0','2']});
+await run('toggleTablePause(); openTableRecords()');
 assert.equal(await run(`document.querySelector("#idPublicObjectives li").textContent.includes(
     getPlayerFaction(0, FACTION_NAME) + ", " + getPlayerFaction(2, FACTION_NAME))`), true);
-await run(`document.querySelector('#idScoreHistory li:nth-child(2) button:last-child').click();
-    const form = document.getElementById('idRecordScore');
+await run(`document.querySelector('#idScoreHistory li:nth-child(2) button:last-child').click()`);
+assert.deepEqual(await visibleClaims(), {totals: ['01','00','00'], seats: ['0']});
+await run(`const form = document.getElementById('idRecordScore');
     form.elements.seat.value = '2';
     form.elements.sourceType.value = 'named:Styx — A Song Like Marrow';
     selectScoreSource();
@@ -396,7 +442,7 @@ assert.equal(await run('getComputedStyle(document.querySelector(".clObjectiveCar
 assert.equal(await run('document.querySelector(".clObjectiveCards li strong").textContent'), 'Sway the Council');
 assert.equal(await run('document.querySelector(".clObjectiveCards li").lastElementChild.textContent'), '1 VP');
 assert.match(await run('document.querySelector(".clObjectiveCardClaims button").ariaLabel'), /Remove .+’s claim on Sway the Council/);
-await run('document.getElementById("idChooseStatusObjective").click()');
+await run('closeTableRecords(); document.getElementById("idChooseStatusObjective").click()');
 assert.equal(await run('tableRecords.revealRequested'), 3);
 assert.equal(await run('document.querySelector("#idStatusObjectiveEntry #idRecordObjective").checkVisibility()'), true);
 assert.equal(await run('document.getElementById("idObjectiveRevealDialog").matches(":modal")'), true);
@@ -417,8 +463,13 @@ await run(`document.querySelector('#idModalObj button').click();
     objectiveForm.elements.filter.value = '1';
     renderObjectiveCatalog();`);
 assert.deepEqual(await run('[...objectiveForm.elements.catalog.options].map(option => option.value)'), ['']);
+await failCheckpointWrites();
 await run(`objectiveForm.elements.filter.value = '2'; renderObjectiveCatalog();
     objectiveForm.elements.catalog.value = 'found-a-golden-age'; selectObjective(); objectiveForm.requestSubmit()`);
+assert.deepEqual(await run('[tableRecords.objectives.length, tableRecords.reveals, tableRecords.revealRequested]'), [1, [], 3]);
+assert.equal(await run('document.getElementById("idObjectiveRevealDialog").open'), true);
+assert.match(await run('document.getElementById("idObjectiveMessage").textContent'), /could not be saved/);
+await run('Storage.prototype.setItem = writeCheckpoint; objectiveForm.requestSubmit()');
 assert.equal(await run('tableRecords.objectives.at(-1).id'), 'found-a-golden-age');
 assert.match(await run('document.getElementById("idStatusObjectives").textContent'), /Stage II.*Found a Golden Age.*2 VP/);
 assert.equal(await run('document.getElementById("idChooseStatusObjective").hidden'), true);
@@ -435,7 +486,10 @@ await send('Input.dispatchKeyEvent', {type:'keyDown',key:'Escape',code:'Escape',
 await send('Input.dispatchKeyEvent', {type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
 assert.equal(await run('document.getElementById("idObjectiveRevealDialog").open'), false);
 assert.deepEqual(await run('tableRecords.reveals'), []);
+await failCheckpointWrites();
 await run('document.getElementById("idChooseStatusObjective").click(); document.querySelector("#idRevealPrompt button").click()');
+assert.deepEqual(await run('[tableRecords.reveals, document.getElementById("idObjectiveRevealDialog").open]'), [[], true]);
+await run('Storage.prototype.setItem = writeCheckpoint; document.querySelector("#idRevealPrompt button").click()');
 await reload(); await run(start);
 await run('toggleTablePause(); fctStatusNext()');
 assert.equal(await run('gStatusStep'), 1);
@@ -501,6 +555,17 @@ await run(`toggleTablePause(); document.getElementById('idStartTurn1').click()`)
 assert.equal(await run('gActivePlayer'), 1);
 assert.equal(await run('gSpeakerPlayerIdx'), 1);
 assert.equal(await run('document.getElementById("idSetSpeaker").style.display'), 'none');
+await run(`openTableRecords();
+    pickScoredSecret();
+    document.querySelector('#idObjList [data-secret="secret-1"]').click();
+    pickPublicSecret();
+    document.querySelector('#idObjList [data-secret="secret-2"]').click();
+    fctSaveGame();
+    closeTableRecords();
+    openTableRecords()`);
+assert.deepEqual(await run(`[document.getElementById('idPickedSecret').textContent,
+    document.getElementById('idRecordObjective').elements.card.value]`), ['', '']);
+assert.doesNotMatch(await run('localStorage.getItem(SAVE_KEY)'), /secret-[12]/);
 await run(`const scoreForm = document.getElementById('idRecordScore');
     scoreForm.elements.sourceType.value = 'secret'; selectScoreSource();
     document.getElementById('idPickScoreSecret').click();
@@ -513,6 +578,11 @@ assert.equal(await run('tableRecords.objectives.length'), 2);
 await run(`pickPublicSecret(); document.querySelector('#idObjList [data-secret="secret-0"]').click();
     document.getElementById('idRecordObjective').requestSubmit()`);
 assert.equal(await run('tableRecords.objectives.at(-1).stage'), 0);
+await run(`scoreForm.elements.sourceType.value = 'objective:public-secret-0';
+    selectScoreSource();
+    scoreForm.requestSubmit()`);
+assert.match(await run('document.getElementById("idTrackingMessage").textContent'), /already scored/);
+assert.equal(await run('tableRecords.scores.length'), 1);
 assert.equal(await run('trackedScoreTotal(0)'), 1);
 assert.match(await run('document.getElementById("idPublicObjectives").textContent'), /Secrets made public.*Adapt New Strategies.*1 VP/);
 await send('Emulation.setDeviceMetricsOverride', {width:360,height:800,deviceScaleFactor:1,mobile:false});
@@ -525,6 +595,215 @@ await reload(); await run(start);
 await run(`toggleTablePause(); fctClose('idSetSpeaker'); document.getElementById('idStartTurn1').click()`);
 assert.equal(await run('document.getElementById("idSetSpeaker").style.display'), 'block');
 console.log('first-round strategy draft keeps the setup speaker and prompts when no speaker is chosen');
+await run(set(makeFixture(4,false,5)));
+await reload(); await run(start);
+assert.deepEqual(await run(`(() => {
+    const button = document.getElementById("idAgendaToolbarAction");
+    return [button.textContent, button.checkVisibility(), button.disabled];
+})()`), ['Record drawn agenda', true, true]);
+await run('document.getElementById("idPauseTable").click()');
+const pickAgenda = card => run(`(() => {
+    document.getElementById("idAgendaToolbarAction").click();
+    const form = document.getElementById("idAgendaRevealForm");
+    form.elements.search.value = ${JSON.stringify(card)};
+    form.elements.search.dispatchEvent(new Event("input"));
+    const row = [...document.querySelectorAll("#idAgendaCardList label")].find(label =>
+        label.querySelector("span").textContent === ${JSON.stringify(card)});
+    row.querySelector("input").click();
+    return [document.getElementById("idCustomAgendaFields").hidden,
+        document.getElementById("idAgendaCardSummary").textContent];
+})()`);
+const reveal = async card => {
+    const [manualHidden, summary] = await pickAgenda(card);
+    assert.equal(manualHidden, true);
+    await run('document.getElementById("idAgendaRevealForm").requestSubmit()');
+    return summary;
+};
+const ballot = (id, seat, choice, votes) => run(`(() => {
+    openAgendaBallot(${id}, ${seat});
+    const form = document.getElementById("idAgendaBallotForm");
+    form.querySelector('input[name="choice"][value="${choice}"]').click();
+    form.elements.votes.value = "${votes}";
+    form.requestSubmit();
+})()`);
+const ruling = (id, outcome, effects = '') => run(`(() => {
+    openAgendaRuling(${id});
+    const form = document.getElementById("idAgendaRulingForm");
+    const fields = form.elements;
+    fields.outcome.value = "${outcome}";
+    fields.outcome.dispatchEvent(new Event("change"));
+    ${effects}
+    form.requestSubmit();
+})()`);
+const playerCard = await pickAgenda("Political Censure");
+assert.equal(playerCard[0], true);
+assert.equal(playerCard[1], "Law · Elect player");
+assert.deepEqual(await run(`["#idPoliticalAgenda", "#idAgendaCardList label:has(:checked)"]
+    .map(selector => getComputedStyle(document.querySelector(selector)).backgroundColor)`),
+['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
+assert.equal(await run('document.querySelector("#idAgendaCardList input:checked").checkVisibility()'), true);
+assert.equal(await run('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0);
+await run('document.getElementById("idAgendaRevealDialog").close()');
+const planetCard = await pickAgenda("Core Mining");
+assert.match(planetCard[1], /Elect hazardous planet/);
+assert.deepEqual(await run(`(() => {
+    const options = catalogAgendaOutcomes("ElectPlanet", "hazardous");
+    return [options.includes("Abyz"), options.includes("Jord"), options.includes("Abaddon")];
+})()`), [true, false, false]);
+await run('document.getElementById("idAgendaRevealDialog").close()');
+assert.match(await reveal("Articles of War"), /Law · For \/ Against/);
+assert.deepEqual(await run('politicalAgendas()[0].order'), [2,3,0,1]);
+await ballot(1,2,0,4);
+await ballot(1,3,-1,'');
+assert.deepEqual(await run('politicalAgendas()[0].ballots'), [null,null,{choice:'For',votes:4},{choice:null,votes:0}]);
+const votingCheckpoint = await run('localStorage.getItem(SAVE_KEY)');
+await reload();
+assert.match(await run('document.getElementById("idContinuePreview").textContent'), /Agenda Phase.*Seat 1/);
+await run(start);
+assert.equal(await run('tableActiveSeat()'), 0);
+assert.equal(await run('document.getElementById("idAgendaToolbarAction").textContent'), 'View current agenda');
+await run('document.getElementById("idAgendaToolbarAction").click()');
+assert.equal(await run('document.getElementById("idPoliticalAgenda").checkVisibility()'), true);
+assert.deepEqual(await run('[...agendaTotals(agendaInProgress())]'), [['For',4],['Against',0]]);
+await run('toggleTablePause()');
+await ballot(1,0,1,4);
+await ballot(1,1,-1,'');
+assert.equal(await run('tableActiveSeat() === undefined'),true);
+assert.deepEqual(await run('tiedAgendaOutcomes(agendaInProgress())'), ['For','Against']);
+await run('openAgendaRuling(1)');
+assert.deepEqual(await run(`[document.getElementById("idConfirmRuling").disabled,
+    document.getElementById("idRulingAdmin").open, document.getElementById("idRulingPoints").open]`), [true,false,false]);
+await run('document.querySelector("#idSpeakerChoices button").click()');
+assert.deepEqual(await run(`(() => {
+    const fields = document.getElementById("idAgendaRulingForm").elements;
+    return [fields.outcome.value, fields.tieBreak.checked, fields.enacted.checked,
+        document.getElementById("idConfirmRuling").disabled];
+})()`), ['0', true, true, false]);
+assert.deepEqual(await run(`(() => {
+    const style = getComputedStyle(document.getElementById("idAgendaRulingDialog"));
+    return [style.backgroundImage, style.backgroundColor, style.color];
+})()`), ['none', 'rgb(16, 26, 50)', 'rgb(255, 255, 255)']);
+assert.equal(await run('document.getElementById("idAgendaRulingDialog").checkVisibility()'), true);
+assert.equal(await run('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0);
+await run('document.getElementById("idAgendaRulingDialog").close()');
+const beforeRuling = await run('localStorage.getItem(SAVE_KEY)');
+await failCheckpointWrites();
+await ruling(1,0,'fields.tieBreak.checked=true; fields.enacted.checked=true; fields.vp2.value=1;');
+assert.equal(await run('localStorage.getItem(SAVE_KEY)'), beforeRuling);
+assert.equal(await run('trackedScoreTotal(2)'), 0);
+assert.equal(await run('politicalAgendas()[0].ruling'), null);
+assert.match(await run('document.getElementById("idAgendaRulingForm").elements.message.value'), /could not be saved/);
+await run('Storage.prototype.setItem = writeCheckpoint; document.getElementById("idAgendaRulingForm").requestSubmit()');
+assert.equal(await run('trackedScoreTotal(2)'), 1);
+assert.equal(await run('activeAgendaLaws().get(1).ruling.tieBreak'), true);
+assert.equal(await run('document.querySelector("#idActiveLawReminder ul").textContent'), 'Articles of War');
+assert.equal(await run('document.getElementById("idActiveLawReminder").hidden'), false);
+await run('renderActiveLawReminder(PHASE_ACTION)');
+assert.equal(await run('document.getElementById("idActiveLawReminder").hidden'), false);
+await ruling(1,0);
+assert.equal(await run('tableRecords.scores.filter(score => score.agenda === 1).length'), 1);
+assert.equal(await run('trackedScoreTotal(2)'), 1);
+await ruling(1,0,'fields.vp2.value=2;');
+assert.equal(await run('trackedScoreTotal(2)'), 2);
+assert.match(await run('document.getElementById("idScoreHistory").textContent'), /Seat 3.*Articles of War.*Round 3.*Agenda.*2 VP/);
+await ballot(1,2,0,5);
+assert.match(await run('document.getElementById("idAgendaBallotForm").elements.message.value'), /tie-break/);
+await run('document.getElementById("idAgendaBallotDialog").close()');
+
+assert.match(await reveal("Judicial Abolishment"), /Directive · Elect law · Articles of War/);
+assert.deepEqual(await run('politicalAgendas()[1].outcomes'), ['Articles of War']);
+await ballot(2,2,0,3);
+await ballot(2,2,0,5);
+assert.equal(await run('agendaTotals(agendaInProgress()).get("Articles of War")'),5);
+for (const seat of [3,0,1]) await ballot(2,seat,-1,'');
+await run('openAgendaRuling(2)');
+assert.deepEqual(await run(`(() => {
+    const fields = document.getElementById("idAgendaRulingForm").elements;
+    return [fields.outcome.value, fields.repeal.value, document.getElementById("idRulingAdmin").open];
+})()`), ['0','1',false]);
+await run(`document.getElementById("idRulingPoints").open = true;
+    document.getElementById("idAgendaRulingForm").elements.vp2.value = -2;
+    document.getElementById("idConfirmRuling").click()`);
+assert.equal(await run('activeAgendaLaws().size'), 0);
+assert.equal(await run('document.getElementById("idActiveLawReminder").hidden'), true);
+assert.equal(await run('trackedScoreTotal(2)'), 0);
+await ruling(1,0,'fields.enacted.checked=false;');
+assert.match(await run('document.getElementById("idAgendaRulingForm").elements.message.value'), /later repeal/);
+await run('document.getElementById("idAgendaRulingDialog").close()');
+await ballot(2,2,0,6);
+assert.equal(await run('agendaTotals(politicalAgendas()[1]).get("Articles of War")'), 6);
+assert.equal(await run('trackedScoreTotal(2)'), 0);
+assert.match(await reveal("Miscount Disclosed"), /No eligible targets recorded/);
+assert.deepEqual(await run('agendaInProgress().outcomes'), []);
+assert.equal(await run('tableActiveSeat() === undefined'), true);
+await ruling(3,-1,'fields.note.value="Discarded on reveal";');
+assert.deepEqual(await run('politicalAgendas().map(agenda => [agenda.round,agenda.reveal,agenda.ruling.outcome])'),
+    [[3,1,'For'],[3,2,'Articles of War'],[3,3,null]]);
+assert.notEqual(await run('localStorage.getItem(SAVE_KEY)'), votingCheckpoint);
+await reload(); await run(start);
+await run('openLawReference()');
+assert.match(await run('document.getElementById("idPoliticalHistory").textContent'), /Round 3.*Speaker tie-break.*Repealed by Judicial Abolishment.*\+2 VP.*-2 VP.*Discarded on reveal/);
+assert.match(await run('document.getElementById("idActiveLaws").textContent'), /No active laws/);
+assert.equal(await run('trackedScoreTotal(2)'), 0);
+assert.equal(await run('document.getElementById("idSaveError").hidden'), true);
+console.log('agenda order, resume, abstention, tie-break, atomic VP retry, enactment, repeal, discard and corrections passed');
+await run('document.getElementById("idLawReference").close(); document.getElementById("idPauseTable").click()');
+await reveal("Political Censure");
+await run('openAgendaBallot(4,2)');
+assert.deepEqual(await run(`(() => {
+    const form = document.getElementById("idAgendaBallotForm");
+    const options = [...form.querySelectorAll(".clAgendaFactionGrid label")];
+    return [options.map(row => row.textContent),
+        options.filter(row => row.querySelector("img")).length,
+        document.activeElement.name];
+})()`), [[...await run('agendaFactions()'), 'Abstain'], 4, 'choice']);
+assert.equal(await run('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0);
+assert.deepEqual(await run(`(() => {
+    const form = document.getElementById("idAgendaBallotForm");
+    form.querySelector('[aria-label="Add one vote"]').click();
+    const added = form.elements.votes.value;
+    form.querySelector('[aria-label="Subtract one vote"]').click();
+    form.querySelector('input[value="-1"]').click();
+    return [added, form.elements.votes.value, form.elements.votes.matches(":disabled")];
+})()`), ['1','0',true]);
+await run('document.getElementById("idAgendaBallotDialog").close()');
+await ballot(4,2,0,7);
+await ballot(4,3,-1,'');
+assert.deepEqual(await run(`(() => {
+    const list = document.querySelector("#idPoliticalAgenda .clAgendaFactionTotals");
+    return [list.querySelectorAll("img").length, list.querySelector("strong").textContent];
+})()`), [4, '7 votes']);
+await run('openAgendaBallot(4,2)');
+assert.equal(await run('document.querySelector("#idAgendaBallotFactions input:checked").value'), '0');
+await run('document.getElementById("idAgendaBallotDialog").close()');
+console.log('themed faction picker, faction vote totals, abstention and ballot correction passed');
+await run(set(makeFixture(4,false,5))); await reload(); await run(start);
+await run(`(() => {
+    const form = document.querySelector("#idModalOptions .clGameMapForm");
+    form.elements.map.value = "{18} 27 65 106 83A-2 0";
+    form.requestSubmit();
+})()`);
+assert.deepEqual(await run(`(() => {
+    const planets = catalogAgendaOutcomes("ElectPlanet", "cultural");
+    return ["Lazul Rex","Mirage","Primor","Lodor","Avernus"].map(name => planets.includes(name));
+})()`), [true,true,true,false,false]);
+assert.ok(await run('catalogAgendaOutcomes("ElectPlanet", "hazardous").includes("Avernus")'));
+await run(`(() => {
+    const form = document.querySelector("#idModalOptions .clGameMapForm");
+    form.elements.map.value = "invalid";
+    form.requestSubmit();
+})()`);
+assert.equal(await run('gameMapString'), "{18} 27 65 106 83A-2 0");
+await reload(); await run(start);
+assert.equal(await run('document.querySelector("#idStartScreen .clGameMapForm input").value'), "{18} 27 65 106 83A-2 0");
+assert.ok(await run('!catalogAgendaOutcomes("ElectPlanet").includes("Lodor")'));
+await run(`(() => {
+    const form = document.querySelector("#idModalOptions .clGameMapForm");
+    form.elements.map.value = "";
+    form.requestSubmit();
+})()`);
+assert.ok(await run('catalogAgendaOutcomes("ElectPlanet").includes("Lodor")'));
+console.log('TTS map import, late planets, trait filtering, invalid tile handling, restore and clear passed');
 assert.deepEqual(errors.filter(Boolean), []);
 ws.close();
 await fetch("http://127.0.0.1:" + port + "/json/close/" + target.id);

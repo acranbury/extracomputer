@@ -1284,7 +1284,7 @@ button:disabled{
 }
 
 #idObjectiveClaimDialog::backdrop { background: #000a; }
-:is(#idObjectiveClaimDialog, #idObjectiveRevealDialog, #idPhaseScoreDialog) h2 { margin-top: 0; overflow-wrap: anywhere; }
+:is(#idObjectiveClaimDialog, #idObjectiveRevealDialog, #idPhaseScoreDialog, .clAgendaDialog) h2 { margin-top: 0; overflow-wrap: anywhere; }
 #idPhaseScoreDialog form { display: grid; gap: .65rem; }
 #idPhaseScoreFaction { text-align: center; font-weight: bold; text-shadow: none; }
 #idPhaseScoreSeat { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -1331,17 +1331,19 @@ button:disabled{
 .clPhaseScoreButtons { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
 #idActionScore { align-self: center; margin-block: .35rem; }
 .clPhaseScoreButton { margin: .35rem; }
-#idObjectiveRevealDialog, #idPhaseScoreDialog {
+#idObjectiveRevealDialog, #idPhaseScoreDialog, .clAgendaDialog {
     box-sizing: border-box;
     width: min(38rem, calc(100% - 1rem));
     max-height: 90dvh;
     padding: clamp(1rem, 4vw, 2rem);
+}
+#idObjectiveRevealDialog, #idPhaseScoreDialog {
     border: 0;
     background: transparent url(img/frame.png) no-repeat center / 100% 100%;
     color: #112446;
 }
-:is(#idObjectiveRevealDialog, #idPhaseScoreDialog)::backdrop { background: rgba(1, 3, 31, 0.73); }
-#idObjectiveRevealTitle, #idPhaseScoreTitle {
+:is(#idObjectiveRevealDialog, #idPhaseScoreDialog, .clAgendaDialog)::backdrop { background: rgba(1, 3, 31, 0.73); }
+#idObjectiveRevealTitle, #idPhaseScoreTitle, .clAgendaDialog h2 {
     font: 700 clamp(1.2rem, 3vw, 1.6rem) "Aldrich", sans-serif;
     text-align: center;
     text-shadow: none;
@@ -1353,20 +1355,22 @@ button:disabled{
 :is(#idStatusObjectiveEntry, #idPhaseScoreForm) label { min-width: 0; font-weight: bold; }
 #idStatusObjectiveEntry label.clObjectiveCatalogList { flex-basis: 100%; }
 :is(#idStatusObjectiveEntry, #idPhaseScoreForm) :is(input:not([type="radio"]), select) {
+    border: 1px solid #527ca6;
+    background: #f5faff;
+    color: #112446;
+}
+:is(#idStatusObjectiveEntry, #idPhaseScoreForm, .clAgendaDialog) :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) {
     display: block;
     box-sizing: border-box;
     width: 100%;
     margin-top: .25rem;
     padding: .45rem;
-    border: 1px solid #527ca6;
-    background: #f5faff;
-    color: #112446;
     font-family: inherit;
     font-size: 1rem;
     font-weight: normal;
 }
 :is(#idStatusObjectiveEntry, #idPhaseScoreForm) select[size] option { padding: .2rem .35rem; }
-:is(#idObjectiveRevealDialog, #idPhaseScoreDialog) button {
+:is(#idObjectiveRevealDialog, #idPhaseScoreDialog, .clAgendaDialog) button {
     min-height: 2.5rem;
     height: auto;
     padding: .25rem .65rem;
@@ -1386,7 +1390,7 @@ button:disabled{
     text-align: left;
     white-space: normal;
 }
-:is(#idObjectiveClaimDialog, #idObjectiveRevealDialog, #idPhaseScoreDialog) :focus-visible { outline: 3px solid #62e7ff; outline-offset: 2px; }
+:is(#idObjectiveClaimDialog, #idObjectiveRevealDialog, #idPhaseScoreDialog, .clAgendaDialog) :focus-visible { outline: 3px solid #62e7ff; outline-offset: 2px; }
 
 .card-container {
     cursor: pointer;
@@ -2055,6 +2059,7 @@ input[type=number]::-webkit-outer-spin-button {
 .clNavBar :focus-visible,
 #idVPMeter :focus-visible,
 #idTracking :focus-visible,
+.clGameMapForm :focus-visible,
 #idLawReference :focus-visible,
 .tabcontent :focus-visible,
 #idContinueButton:focus-visible {
@@ -2167,3 +2172,336 @@ input[type=number]::-webkit-outer-spin-button {
 #idTracking :is(select, input) { color: inherit; background: #161d27; }
 #idObjList { max-height: 65vh; overflow-y: auto; }
 #idObjList button { height: auto; white-space: normal; max-width: calc(100% - 10px); }
+
+:is(#idPoliticalAgenda, .clSavedAgenda) {
+    max-width: 55rem;
+    margin: .75rem auto;
+    padding: .75rem 1rem;
+}
+:is(#idPoliticalAgenda, #idPoliticalHistory) li { margin-block: .4rem; }
+:is(#idPoliticalAgenda, #idPoliticalHistory, .clAgendaDialog) { overflow-wrap: anywhere; }
+:is(#idPoliticalAgenda, #idPoliticalHistory) button { margin: .2rem .4rem .2rem 0; }
+#idPoliticalHistory details { margin-block: .5rem; }
+#idPoliticalHistory summary, #idLawReference summary { cursor: pointer; }
+.clAgendaDialog {
+    border: 1px solid #758399;
+    border-radius: .5rem;
+    box-shadow: 0 .5rem 2rem #0009;
+    background: #101a32;
+    color: white;
+    text-shadow: none;
+}
+.clAgendaDialog form { display: grid; gap: .55rem; }
+.clAgendaActions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+.clAgendaDialog .clAgendaActions { justify-content: center; }
+.clAgendaVP {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+    min-width: 0;
+    align-items: end;
+    gap: .5rem;
+    border: 1px solid #758399;
+}
+@media (max-width: 480px) {
+    .clAgendaVP label {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 4.5rem;
+        gap: .4rem;
+        align-items: center;
+    }
+}
+.clAgendaDialog output:empty { display: none; }
+:is(#idPoliticalAgenda, #idPoliticalHistory) :focus-visible {
+    outline: 3px solid #62e7ff;
+    outline-offset: 2px;
+}
+#idAgendaToolbarAction[hidden] { display: none; }
+
+#idAgendaCards {
+    min-width: 0;
+    margin: 0;
+    padding: .35rem .5rem .5rem;
+    border: 1px solid #758399;
+    border-radius: .35rem;
+}
+#idAgendaCards legend { padding-inline: .3rem; }
+#idAgendaCardList {
+    display: grid;
+    gap: .3rem;
+    max-height: min(36dvh, 18rem);
+    overflow: auto;
+    scrollbar-color: #758399 #101a32;
+}
+#idAgendaCardList label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: .6rem;
+    align-items: center;
+    padding: .45rem .55rem;
+    border: 1px solid #506784;
+    border-radius: .3rem;
+    cursor: pointer;
+}
+#idAgendaCardList label:hover,
+#idAgendaCardList label:has(:checked) { border-color: #62e7ff; }
+#idAgendaCardList input { margin: 0; accent-color: #62e7ff; }
+#idAgendaCardList small { grid-column: 2; color: #c9d8eb; }
+.clAgendaDialog p { text-shadow: none; }
+.clAgendaDialog :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea),
+.clGameMapForm input {
+    border: 1px solid #758399;
+    border-radius: .3rem;
+    background: #172641;
+    color: white;
+    color-scheme: dark;
+}
+#idAgendaRevealForm input[type="search"]::placeholder { color: #bdcbdc; }
+#idAgendaCardSummary { margin: 0; color: #d5e9ff; }
+#idCustomAgendaFields:not([hidden]) { display: grid; gap: .55rem; }
+
+#idAgendaBallotFactions {
+    min-width: 0;
+    margin: 0;
+    padding: .35rem .5rem .5rem;
+    border: 1px solid #758399;
+    border-radius: .35rem;
+}
+#idAgendaBallotFactions legend { padding-inline: .3rem; }
+.clAgendaFactionGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+    gap: .4rem;
+}
+.clAgendaFactionLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    vertical-align: middle;
+}
+.clAgendaFactionLabel img { width: 1.65rem; height: 1.65rem; object-fit: contain; flex: none; }
+.clAgendaFactionGrid :is(label, li) {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    padding: .4rem .5rem;
+    border: 1px solid #506784;
+    border-radius: .3rem;
+}
+.clAgendaFactionGrid label { cursor: pointer; }
+.clAgendaFactionGrid label:hover,
+.clAgendaFactionGrid label:has(:checked) { border-color: #62e7ff; }
+.clAgendaFactionGrid input { margin: 0; accent-color: #62e7ff; flex: none; }
+.clAgendaFactionTotals {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin: 0 0 .75rem;
+    padding: 0;
+    list-style: none;
+    text-align: start;
+}
+.clAgendaFactionTotals li {
+    padding: .5rem 0;
+    border: 0;
+    border-bottom: 1px solid #75839970;
+    border-radius: 0;
+}
+:is(#idPoliticalAgenda, #idPoliticalHistory) .clAgendaFactionTotals li { margin: 0; }
+.clAgendaFactionTotals strong { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+#idPoliticalAgenda { max-width: 48rem; text-align: center; }
+#idPoliticalAgenda :is(.clAgendaVotingOrder, .clAgendaFactionTotals, p),
+.clAgendaSteps .clAlignText h3 {
+    font: 600 clamp(1rem, 1rem + .3vw, 1.25rem)/1.5 Verdana, Arial, sans-serif;
+    color: #fff;
+    text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 8px #071126;
+}
+#idPoliticalAgenda h2 { margin: .25em 0; }
+#idPoliticalAgenda h3 { margin: .75em 0 .3em; }
+#idPoliticalAgenda .clVoteType { margin: .75rem auto; max-width: 100%; }
+.clAgendaVotingOrder { container-type: inline-size; margin: .5rem 0; padding: 0; list-style: none; }
+:is(#idPoliticalAgenda, #idPoliticalHistory) .clAgendaVotingOrder li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 9rem;
+    align-items: center;
+    gap: .4rem .75rem;
+    margin: 0;
+    padding: .4rem 0;
+    border-bottom: 1px solid #75839970;
+    text-align: start;
+}
+#idPoliticalAgenda .clAgendaVotingOrder button {
+    min-width: 0;
+    min-height: 2.5rem;
+    height: auto;
+    margin: 0;
+    padding: .25em .4em;
+    font-size: .9rem;
+}
+.clAgendaBallotResult {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .15em .5em;
+}
+.clAgendaBallotResult strong { white-space: nowrap; color: #ffd282; }
+.clAgendaSteps { max-width: 48rem; margin: 1rem auto; padding-inline: .75rem; }
+.clAgendaSteps summary { font-family: "Audiowide", Arial, sans-serif; font-size: 1.25em; cursor: pointer; }
+.clAgendaSteps .clAlignText { margin-left: 1.25rem; }
+@container (max-width: 35rem) {
+    :is(#idPoliticalAgenda, #idPoliticalHistory) .clAgendaVotingOrder li { grid-template-columns: minmax(0, 1fr) 6rem; }
+    .clAgendaVotingOrder li > :nth-child(2) { grid-column: 1; }
+    .clAgendaVotingOrder button { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+#idAgendaBallotFactions .clAgendaFactionGrid {
+    max-height: min(40dvh, 18rem);
+    overflow-y: auto;
+    padding: .2rem;
+    scrollbar-color: #758399 #101a32;
+}
+#idAgendaBallotFactions label {
+    position: relative;
+    min-height: 2.5rem;
+    box-sizing: border-box;
+    padding-inline: .6rem 1.65rem;
+    font: 1rem/1.35 "Aldrich", Verdana, sans-serif;
+}
+#idAgendaBallotFactions input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+#idAgendaBallotFactions label:has(:checked) { border-color: #ffd282; color: #ffd282; }
+#idAgendaBallotFactions label:has(:checked)::after { content: "✓"; position: absolute; right: .45rem; }
+#idAgendaBallotFactions label:has(:focus-visible) { outline: 2px solid #62e7ff; outline-offset: 1px; }
+#idAgendaVoteCount { justify-self: center; border: 0; margin: 0; padding: 0; min-width: 0; }
+#idAgendaVoteCount legend { margin: 0 auto .3rem; }
+#idAgendaBallotForm #idAgendaVoteCount input {
+    display: inline-block;
+    vertical-align: middle;
+    width: 7ch;
+    margin: 0 .25rem;
+    padding: .25rem;
+    border: 1px solid #758399;
+    background: transparent;
+    color: #62e7ff;
+    font: 1.65rem "Share Tech Mono", monospace;
+    text-align: center;
+    appearance: textfield;
+}
+#idAgendaVoteCount input::-webkit-inner-spin-button { appearance: none; }
+#idAgendaVoteCount button { min-width: 2.5rem; vertical-align: middle; }
+#idAgendaVoteCount:disabled { opacity: .5; }
+
+#idRulingResult { text-wrap: balance; margin: .25rem 0; font: 600 1.25rem/1.4 Verdana, sans-serif; text-align: center; }
+#idSpeakerChoices:empty { display: none; }
+#idSpeakerChoices [aria-pressed="true"] { outline: 2px solid #62e7ff; }
+#idRulingEffect { margin: 0; text-align: center; }
+#idAgendaRulingForm summary, #idPoliticalAgenda summary { padding-block: .4rem; cursor: pointer; }
+#idRulingAdmin[open] label { display: block; margin-block: .5rem; }
+
+
+/* Scale the table display with the screen, including its rem-sized dialog controls. */
+@media (min-width: 1100px) and (min-aspect-ratio: 3/2) {
+    :root.clAgendaDisplay { font-size: max(100%, 1.28vw); }
+    #idAgendaTab { font-size: 1rem; padding-inline: 3vw; }
+    #idPoliticalAgenda { max-width: none; margin: .3rem auto; padding: .4rem 0; }
+    #idPoliticalAgenda h2 { font-size: 1.9rem; margin: .1em 0; }
+    #idPoliticalAgenda > p { margin: .25rem 0; }
+    .clAgendaBoard {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        column-gap: 3vw;
+        align-items: start;
+        margin: .45rem auto;
+    }
+    #idPoliticalAgenda .clAgendaBoard h3 { margin: .25rem 0; font-size: 1.35rem; }
+    #idPoliticalAgenda :is(.clAgendaVotingOrder, .clAgendaFactionTotals, p) {
+        font-size: 1.1rem;
+        line-height: 1.3;
+    }
+    #idPoliticalAgenda :is(.clAgendaVotingOrder, .clAgendaFactionTotals) li {
+        box-sizing: border-box;
+        min-height: 2.2rem;
+        margin: 0;
+        padding: .18rem 0;
+    }
+    #idPoliticalAgenda .clAgendaFactionLabel img { width: 1.6rem; height: 1.6rem; }
+    #idAgendaTab button { font-size: 1rem; height: auto; padding: .25em .55em; }
+    #idPoliticalAgenda .clVoteType { width: auto; padding-inline: 1.5rem; }
+    #idAgendaStepPage > br { display: none; }
+    #idAgendaStepPage > .clh3 { margin: .4rem 0; }
+    #idAgendaTab .clAgendaSteps { max-width: none; text-align: center; margin: .45rem auto; }
+    .clAgendaSteps .clAlignText { text-align: start; max-width: 44rem; margin-inline: auto; }
+    .clAgendaDialog { font-size: 1rem; }
+    .clAgendaDisplay .clNavBar { font-size: .85rem; }
+}
+@media (max-width: 800px) {
+    #idInfluenceBar { flex-wrap: wrap; row-gap: .35rem; }
+    #idInfluenceBar .clArrow2 { display: none; }
+}
+
+#idPoliticalAgenda li > .clAgendaFactionLabel:has(img) {
+    justify-self: start;
+    border: 2px solid var(--faction-color, #758399);
+    border-radius: .3rem;
+    padding: 0 .25em;
+    box-sizing: border-box;
+    inline-size: min(100%, 15rem);
+    min-inline-size: 0;
+    min-block-size: 2.15em;
+    line-height: 1.2;
+    text-align: start;
+}
+#idPoliticalAgenda .clAgendaFactionTotals .clAgendaFactionLabel {
+    inline-size: min(calc(100% - 6em), 15rem);
+}
+
+#idActiveLawReminder {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .15em .75em;
+    padding-block: .3em;
+    border-top: 1px solid #bd8c4670;
+    max-height: 20dvh;
+    overflow: auto;
+}
+#idActiveLawReminder[hidden] { display: none; }
+#idActiveLawReminder strong { color: #ffd282; }
+#idActiveLawReminder ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .2em 1.25em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+#idActiveLawReminder li { overflow-wrap: anywhere; }
+
+.clGameMapForm {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: end;
+    gap: .4rem .65rem;
+    max-width: 36rem;
+    margin: 1rem auto;
+    padding-inline: .5rem;
+}
+.clGameMapForm label { flex: 1 1 16rem; min-width: 0; }
+.clGameMapForm input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: .2rem;
+    padding: .45rem;
+    font: 1rem "Share Tech Mono", monospace;
+}
+.clGameMapForm button { min-height: 2rem; height: auto; font-size: 1rem; }
+.clGameMapForm :is(small, output) { flex-basis: 100%; }
+.clGameMapForm output:empty { display: none; }
