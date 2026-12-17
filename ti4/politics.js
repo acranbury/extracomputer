@@ -157,7 +157,8 @@ function renderAgendaBallots(agenda)
         const voter = agendaFaction(seat);
         row.append(agendaFactionLabel(voter, factions));
         const result = document.createElement("span");
-        if (ballot === null || ballot.choice === null) result.textContent = ballot ? "Abstained" : "Pending";
+        if (ballot === null) result.textContent = agenda.ruling ? "No ballot" : "Pending";
+        else if (ballot.choice === null) result.textContent = "Abstained";
         else {
             result.className = "clAgendaBallotResult";
             result.append(electPlayer ? agendaFactionLabel(ballot.choice, factions) : ballot.choice,
@@ -189,7 +190,8 @@ function renderAgendaTotals(agenda)
         item.append(agendaFactionLabel(choice, factions), agendaText("strong", agendaVoteCount(total)));
         list.append(item);
     }
-    section.append(list.children.length ? list : agendaText("p", "Awaiting ballots"));
+    const empty = agenda.ruling ? "No votes cast" : agenda.outcomes.length ? "Awaiting ballots" : "No eligible targets";
+    section.append(list.children.length ? list : agendaText("p", empty));
     return section;
 }
 
@@ -230,12 +232,17 @@ function renderPoliticalAgenda()
         return;
     }
     panel.append(agendaText("p", `Agenda ${agenda.reveal} · ${agenda.type} · ${agendaModes[agenda.mode]}`));
+    if (!agenda.outcomes.length) {
+        panel.append(agendaText("p", "No eligible targets recorded."),
+            agendaButton("Record discard", () => openAgendaRuling(agenda.id)));
+        return;
+    }
     const board = document.createElement("div");
     board.className = "clAgendaBoard";
     const voting = document.createElement("section");
     board.append(voting, renderAgendaTotals(agenda));
     panel.append(board);
-    if (agenda.outcomes.length && agendaNextVoter(agenda) === undefined) {
+    if (agendaNextVoter(agenda) === undefined) {
         const leaders = leadingAgendaOutcomes(agenda);
         const tie = leaders.length > 1;
         voting.append(agendaText("h3", tie ? "Speaker tie-break needed" : `Winning outcome · ${leaders[0]}`),
@@ -637,6 +644,11 @@ function selectAgendaRulingOutcome()
     fields.tieBreak.parentElement.firstChild.textContent =
         "Speaker tie-break · " + agendaFaction(agenda.speaker) + " ";
     const saved = agenda.ruling;
+    const points = document.getElementById("idRulingPoints");
+    points.hidden = fields.outcome.value === "-1";
+    points.querySelector("fieldset").disabled = points.hidden;
+    if (saved && saved.outcome !== outcome && !points.hidden &&
+        tableRecords.scores.some(score => score.agenda === agenda.id)) points.open = true;
     if (saved && saved.outcome === (outcome ?? null)) {
         fields.enacted.checked = saved.enacted;
         fields.tieBreak.checked = saved.tieBreak;
@@ -662,6 +674,8 @@ function renderRulingResult()
     result.textContent = value === "" ? `Tied vote. ${agendaFaction(agenda.speaker)} chooses the outcome.` :
         value === "-1" ? "Discard this agenda?" : `${outcome} · ${agendaVoteCount(agendaTotals(agenda).get(outcome))}`;
     const effects = [];
+    if (value === "-1" && tableRecords.scores.some(score => score.agenda === agenda.id))
+        effects.push("Discarding this agenda will reverse its VP changes.");
     if (value !== "" && value !== "-1") effects.push("Resolve the card’s effect and record any VP changes before confirming.");
     if (fields.enacted.checked) effects.push("This law will enter play.");
     if (!fields.repeal.disabled && fields.repeal.value)
@@ -699,7 +713,7 @@ function submitAgendaRuling(event)
     }
     const scores = tableRecords.scores.filter(score => score.agenda !== id);
     for (const seat of original.order) {
-        const points = Number(fields["vp" + seat].value);
+        const points = ruling.outcome === null ? 0 : Number(fields["vp" + seat].value);
         if (points) scores.push({agenda: id, seat, points, name: original.card, round: original.round, phase: PHASE_AGENDA});
         const total = scores.reduce((sum, score) => sum + (score.seat === seat ? score.points : 0), 0);
         if (total < 0) {
