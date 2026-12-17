@@ -125,6 +125,13 @@ function pickScoredSecret()
     });
 }
 
+function clearSecretDrafts()
+{
+    if (secretObjectiveCallback) closeSecretObjectivePicker();
+    if (publicSecret) selectObjective();
+    if (pickedSecret) resetScoreEntry();
+}
+
 function appendOptions(select, label, options)
 {
     const group = document.createElement("optgroup");
@@ -138,14 +145,6 @@ function scoreClaimsObjective(score, card)
     return score.objective === card.id || Boolean(card.secret && score.secret === card.secret);
 }
 
-function objectiveFactionIcon(seat)
-{
-    const icon = document.createElement("img");
-    icon.src = getPlayerFaction(seat, FACTION_ICON);
-    icon.alt = "";
-    return icon;
-}
-
 function objectiveClaims(card, scores)
 {
     const claims = document.createElement("div");
@@ -157,7 +156,7 @@ function objectiveClaims(card, scores)
         token.dataset.seat = score.seat;
         token.title = "Remove " + faction + "’s claim";
         token.setAttribute("aria-label", token.title + " on " + card.name);
-        token.append(objectiveFactionIcon(score.seat));
+        token.append(tableFactionIcon(score.seat));
         token.onclick = () => {
             if (gTablePaused) return;
             const message = document.getElementById("idStatusObjectiveMessage");
@@ -186,7 +185,7 @@ function openObjectiveClaim(card)
         const option = document.createElement("button");
         option.type = "button";
         option.dataset.seat = seat;
-        option.append(objectiveFactionIcon(seat), getPlayerFaction(seat, FACTION_NAME));
+        option.append(tableFactionIcon(seat), getPlayerFaction(seat, FACTION_NAME));
         option.onclick = () => {
             dialog.close();
             if (gTablePaused || fctGetPhase() !== PHASE_STATUS || card.retired || alreadyClaimed(seat)) return;
@@ -305,6 +304,11 @@ function renderScoreHistory(seats)
         const phase = score.phase === undefined ? "Phase unavailable" : tablePhaseName(score.phase);
         item.textContent = `${seats[score.seat].text} · ${score.name}${score.detail ? " (" + score.detail + ")" : ""} · ` +
             `${score.round ? tableLabel("round") + " " + score.round : tableLabel("setup")} · ${phase} · ${score.points} VP `;
+        if (score.agenda !== undefined) {
+            item.append(agendaButton("Correct ruling", () => openAgendaRuling(score.agenda)));
+            history.append(item);
+            continue;
+        }
         for (const [label, action] of [["Edit", () => editTrackedScore(score)], ["Remove", () => removeTrackedScore(score)]]) {
             const button = document.createElement("button");
             button.type = "button";
@@ -321,7 +325,7 @@ function trackedScoreTotal(seat)
     return tableRecords.scores.filter(score => score.seat === seat).reduce((sum, score) => sum + score.points, 0);
 }
 
-function updateTrackedScore()
+function refreshTrackedScore()
 {
     const totals = document.getElementsByClassName("clVPCount");
     const target = Number(document.getElementById("idOptionVPWin").value);
@@ -334,6 +338,11 @@ function updateTrackedScore()
     }
     document.getElementById("idEndButton").style.display = reachedTarget ? "block" : "";
     renderTableRecords();
+}
+
+function updateTrackedScore()
+{
+    refreshTrackedScore();
     fctSaveGame();
 }
 
@@ -359,14 +368,22 @@ function submitObjective(event)
     // Objectives granted outside setup and the status reveal are extra cards.
     const fromDeck = card.set !== "Codex IV" && (revealing || fctGetPhase() === PHASE_GALAXY);
     const deckStage = fromDeck ? card.stage || expectedObjectiveStage() : 0;
-    tableRecords.objectives.push({...card, deckStage});
-    if (revealing) completeObjectiveReveal(false);
+    const objective = {...card, deckStage};
+    if (revealing) {
+        if (!completeObjectiveReveal(objective)) return;
+    } else {
+        tableRecords.objectives.push(objective);
+        if (!fctSaveGame()) {
+            tableRecords.objectives.pop();
+            message.textContent = "Objective could not be saved. Try again.";
+            return;
+        }
+    }
     form.reset();
     selectObjective();
     renderObjectiveCatalog();
     renderTableRecords();
     message.textContent = card.name + " recorded.";
-    fctSaveGame();
 }
 
 function expectedObjectiveStage()
@@ -381,6 +398,7 @@ function openObjectiveRevealDialog()
     const dialog = document.getElementById("idObjectiveRevealDialog");
     if (dialog.open) return;
     document.getElementById("idStatusObjectiveEntry").append(document.getElementById("idObjectiveEntry"));
+    document.getElementById("idObjectiveMessage").textContent = "";
     document.getElementById("idRevealPrompt").hidden = false;
     const fields = document.getElementById("idRecordObjective").elements;
     fields.filter.value = expectedObjectiveStage();
@@ -397,6 +415,8 @@ function restoreObjectiveEntry()
     const entry = document.getElementById("idObjectiveEntry");
     if (dialog.open || !dialog.contains(entry)) return;
     if (idModalObj.parentElement === dialog) closeSecretObjectivePicker();
+    if (publicSecret) selectObjective();
+    document.getElementById("idObjectiveMessage").textContent = "";
     document.getElementById("idTrackingObjectiveEntry").append(entry);
     document.getElementById("idRecordObjective").elements.catalog.removeAttribute("size");
     document.getElementById("idRevealPrompt").hidden = true;
@@ -407,16 +427,24 @@ function renderObjectiveReveal()
     document.getElementById("idChooseStatusObjective").hidden = tableRecords.reveals.includes(gTurnCounter);
 }
 
-function completeObjectiveReveal(save = true)
+function completeObjectiveReveal(objective)
 {
     if (fctGetPhase() !== PHASE_STATUS || tableRecords.revealRequested !== gTurnCounter) return;
-    if (!tableRecords.reveals.includes(gTurnCounter)) tableRecords.reveals.push(gTurnCounter);
+    // Save the card and the completed step together before dismissing the prompt.
+    const previous = tableRecords;
+    tableRecords = {...previous, reveals: [...previous.reveals, gTurnCounter]};
+    if (objective) tableRecords.objectives = [...previous.objectives, objective];
     delete tableRecords.revealRequested;
+    if (!fctSaveGame()) {
+        tableRecords = previous;
+        document.getElementById("idObjectiveMessage").textContent = "Reveal could not be saved. Try again.";
+        return false;
+    }
     document.getElementById("idObjectiveRevealDialog").close();
     restoreObjectiveEntry();
     renderObjectiveReveal();
     document.getElementById("idStatusNext").focus();
-    if (save) fctSaveGame();
+    return true;
 }
 
 function secretObjectivePhase(name)
@@ -517,7 +545,7 @@ function renderPhaseScoreFactions()
         choice.onchange = renderPhaseScoreOptions;
         const name = document.createElement("span");
         name.textContent = getPlayerFaction(seat, FACTION_NAME);
-        tile.append(choice, objectiveFactionIcon(seat), name);
+        tile.append(choice, tableFactionIcon(seat), name);
         factions.append(tile);
     }
 }
@@ -604,6 +632,7 @@ function resetScoreEntry()
 
 function editTrackedScore(score)
 {
+    if (score.agenda !== undefined) return;
     scoreBeingEdited = score;
     pickedSecret = score.secret ? {id: score.secret, name: score.name} : undefined;
     renderTableRecords();
@@ -624,7 +653,7 @@ function editTrackedScore(score)
 function removeTrackedScore(score, message = document.getElementById("idTrackingMessage"))
 {
     const index = tableRecords.scores.indexOf(score);
-    if (index < 0) return false;
+    if (index < 0 || score.agenda !== undefined) return false;
     if (trackedScoreTotal(score.seat) - score.points < 0) {
         message.textContent = "Remove or correct the related VP loss first.";
         return false;

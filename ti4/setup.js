@@ -31,6 +31,7 @@ function fctStartScreen(entry)
 {
     if(entry == 'newgame')
     {
+        setGameMap("");
         /* Show next screen */
         fctShowSetupScreen(2);
     }

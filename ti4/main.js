@@ -111,6 +111,7 @@ function fctStartMenu()
 }
 
 function openTab(evt, tabName) {
+    document.documentElement.classList.toggle("clAgendaDisplay", ["idAgendaTab", "idVotesTab"].includes(tabName));
     var i, tab, tablinks;
     tab = document.getElementsByClassName("tabcontent");
     for (i = 0; i < tab.length; i++) {
@@ -273,6 +274,7 @@ function fctSaveGame()
 
     fctSaveItem("pending", JSON.stringify(pendingSave()));
     fctSaveItem("records", JSON.stringify(tableRecords));
+    fctSaveItem("mapString", gameMapString);
     fctSaveItem("statusStep", gStatusStep);
     fctSaveItem("draftCount", gPlayerChooseCount);
 
@@ -340,8 +342,10 @@ function fctSaveGame()
         gLastCheckpoint = gGameDuration;
         renderTableHeader();
         document.getElementById("idSaveError").hidden = true;
+        return true;
     } catch {
         document.getElementById("idSaveError").hidden = false;
+        return false;
     }
 }
 
@@ -387,6 +391,7 @@ function restoreGame()
     }
 
     /* Game */
+    setGameMap(fctLoadItem("mapString") ?? "");
     gTurnCounter = fctLoadItem("gTurnCounter")*1;
     gRoundCounter = fctLoadItem("gRoundCounter")*1;
     gGameDuration = fctLoadItem("gGameDuration")*1;

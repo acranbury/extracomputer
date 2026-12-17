@@ -35,6 +35,15 @@ function validSaveFields(fields, legacy = false)
         !integer("gActivePhase", 0, 15) || !Object.hasOwn(RECOVERY_PHASES, Number(fields.gActivePhase) % PHASE_END))
         return false;
 
+    if (fields.mapString !== undefined) {
+        if (typeof fields.mapString !== "string" || fields.mapString.length > 4096) return false;
+        try {
+            if (fields.mapString) parseGameMap(fields.mapString);
+        } catch {
+            return false;
+        }
+    }
+
     const count = Number(fields.gSetupNbPlayer);
     const phase = Number(fields.gActivePhase) % PHASE_END;
     if (!integer("gSpeakerPlayerIdx", 0, count - 1) && Number(fields.gSpeakerPlayerIdx) !== 255) return false;
@@ -86,17 +95,23 @@ function validSaveFields(fields, legacy = false)
     }
 
     try {
-        const {objectives, scores, reveals, revealRequested} = JSON.parse(fields.records);
-        if (!Array.isArray(objectives) || !Array.isArray(scores) || !Array.isArray(reveals) ||
+        const {objectives, scores, reveals, revealRequested, agendas} = JSON.parse(fields.records);
+        if (!validPoliticalAgendas(agendas, count) || !Array.isArray(objectives) || !Array.isArray(scores) || !Array.isArray(reveals) ||
             !objectives.every(card => typeof card?.name === "string" &&
                 ([1, 2].includes(card.stage) || (card.stage === 0 && typeof card.secret === "string")) &&
                 (card.id === undefined || (typeof card.id === "string" && card.id.length > 0))) ||
             (revealRequested !== undefined && !savedInteger(revealRequested, 0)) ||
             !scores.every(score => Number.isInteger(score?.seat) && score.seat >= 0 && score.seat < count &&
                 Number.isSafeInteger(score.points) && typeof score.name === "string" &&
+                (score.agenda === undefined || (Number.isInteger(score.agenda) && agendas?.[score.agenda - 1]?.ruling &&
+                    score.name === agendas[score.agenda - 1].card && score.round === agendas[score.agenda - 1].round &&
+                    score.phase === PHASE_AGENDA && score.points !== 0 &&
+                    scores.filter(other => other?.agenda === score.agenda && other.seat === score.seat).length === 1)) &&
                 (score.objective === undefined || savedInteger(score.objective, 0, objectives.length - 1) ||
                     objectives.some(card => card.id === score.objective))) ||
             !reveals.every(round => Number.isSafeInteger(round) && round >= 0)) return false;
+        const unresolved = agendas?.find(agenda => !agenda.ruling);
+        if (unresolved && (phase !== PHASE_AGENDA || unresolved.round !== Number(fields.gTurnCounter))) return false;
         return fields.pending === undefined || validPending(JSON.parse(fields.pending), count);
     } catch {
         return false;
@@ -140,6 +155,10 @@ function reportRecovery(recovery)
         if (phase === PHASE_ACTION) seat = fields["strategyList" + fields.gActivePlayer + STRATEGY_PLAYER];
         else if (phase === PHASE_STRATEGY && !pending?.panels.includes("idSetSpeaker")) seat = fields.gActivePlayer;
         else if (phase === PHASE_AGENDA && pending?.agenda?.voting && !pending.agenda.done) seat = pending.agenda.voter;
+        if (phase === PHASE_AGENDA) {
+            const agenda = JSON.parse(fields.records ?? "{}").agendas?.find(item => !item.ruling);
+            if (agenda) seat = agendaNextVoter(agenda);
+        }
         const faction = factionList[fields["gPlayerData" + seat + PLAYER_FACTION]]?.[FACTION_NAME];
         const date = new Date(Number(fields.checkpointAt));
         const timestamp = Number.isNaN(date.getTime()) ? "" : date.toLocaleString(document.documentElement.lang);
@@ -352,9 +371,7 @@ function renderAgendaSave(state)
     const detailed = state?.detailed ?? document.getElementById("idAgendaPageCheck").checked;
     document.getElementById("idAgendaPageCheck").checked = detailed;
     document.getElementById("idAgendaStepPage").classList.toggle("clDisplayNone", !detailed);
-    document.getElementById("idAgendaVotePage").classList.toggle("clDisplayNone", detailed);
-    document.getElementById("idAgendaIdx").textContent =
-        gWord[gAgendaStep === 1 ? W_FIRST_AGENDA : W_SECOND_AGENDA][gLang];
+    renderPoliticalAgenda();
     gAgendaVoting = state?.voting ?? false;
     openTab("noButton", gAgendaVoting ? "idVotesTab" : "idAgendaTab");
 
@@ -394,15 +411,16 @@ function renderAgendaSave(state)
         });
     }
 
-    const selected = frames[state?.selected];
+    const offerLegacyPicker = !agendaInProgress() && state?.voting;
+    const selected = offerLegacyPicker ? frames[state?.selected] : undefined;
     fctHighlightVote(selected ?? null);
     const keypad = selected && !selected.className.includes("Abstain");
     fctSetInfluencePanel(selected ? "ON" : "", keypad ? "visible" : "hidden",
         selected && state.confirm ? "visible" : "hidden");
     AGENDA_PICKERS.forEach((id, index) => {
-        document.getElementById(id).style.display = state?.picker === index ? "block" : "none";
+        document.getElementById(id).style.display = offerLegacyPicker && state.picker === index ? "block" : "none";
     });
-    gNewVoteElement = state?.picker >= 0 ? selected : undefined;
+    gNewVoteElement = offerLegacyPicker && state.picker >= 0 ? selected : undefined;
     UpdateTotalVotes();
     if (state?.done) renderVoteResult();
 }

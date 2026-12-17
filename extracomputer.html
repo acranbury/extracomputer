@@ -311,6 +311,12 @@
 
             <br/><br/><br/>
             <button type="button" class="clStartButton" onclick="openTableRecords()">Record starting public objectives</button>
+            <form class="clGameMapForm" onsubmit="submitGameMap(event)">
+                <label>TTS map string <input name="map" type="text" maxlength="4096" autocomplete="off" spellcheck="false"></label>
+                <button type="submit">Apply map</button>
+                <small>Filters planet choices for new agendas. Clear the field and apply to use the full list.</small>
+                <output name="message" aria-live="polite"></output>
+            </form>
             <button id="idStartTurn1" class="clStartButton" onclick="fctNext(2)">
                 <span class="_en">Start First Round</span>
                 <span class="_fr">Commencer le premier Tour</span>
@@ -508,6 +514,7 @@
       <div class="clTableLinks">
         <button type="button" data-table-label="objectives" onclick="openTableRecords()"></button>
         <button type="button" data-table-label="laws" onclick="openLawReference()"></button>
+        <button type="button" id="idAgendaToolbarAction" onclick="openAgendaFromToolbar()" hidden>Record drawn agenda</button>
       </div>
       <details class="clNavItem clAbout" id="idAboutTabButton"><summary data-table-label="menu"></summary>
         <div class="clTableMenu">
@@ -518,12 +525,103 @@
           <button type="button" data-table-label="contact" onclick="parent.open('http://extraboard.net/contact/')"></button>
         </div>
       </details>
+      <section id="idActiveLawReminder" aria-labelledby="idActiveLawReminderTitle" hidden>
+        <strong id="idActiveLawReminderTitle">Active laws</strong>
+        <ul></ul>
+      </section>
     </header>
 
     <dialog id="idLawReference" aria-labelledby="idLawTitle">
         <h2 id="idLawTitle" data-table-label="laws"></h2>
         <form method="dialog"><button data-table-label="close"></button></form>
-        <ul></ul>
+        <h3>Active laws</h3>
+        <ul id="idActiveLaws"></ul>
+        <h3>Political history</h3>
+        <div id="idPoliticalHistory"></div>
+        <details><summary data-table-label="lawCatalog"></summary><ul id="idLawCatalog"></ul></details>
+    </dialog>
+
+    <dialog id="idAgendaRevealDialog" class="clAgendaDialog" aria-labelledby="idAgendaRevealTitle">
+        <h2 id="idAgendaRevealTitle">Record drawn agenda</h2>
+        <p>Draw from the physical agenda deck, then select the card.</p>
+        <p id="idAgendaImportNote" hidden>Confirmed ballots carry over. Re-enter any ballot still being edited.</p>
+        <form id="idAgendaRevealForm" onsubmit="submitAgendaReveal(event)">
+            <label>Find an agenda card <input type="search" name="search" autocomplete="off" autofocus
+                placeholder="Search by card name" aria-controls="idAgendaCardList" oninput="renderAgendaCardPicker()"></label>
+            <fieldset id="idAgendaCards">
+                <legend>Agenda cards</legend>
+                <div id="idAgendaCardList"></div>
+            </fieldset>
+            <p id="idAgendaCardSummary" aria-live="polite" hidden></p>
+            <div id="idCustomAgendaFields" hidden>
+                <label id="idCustomAgendaName">Agenda card name <input name="card"></label>
+                <label id="idCustomAgendaType">Card type <select name="cardType"><option>Law</option><option>Directive</option></select></label>
+                <label>Voting method
+                    <select name="mode" onchange="renderAgendaCardSelection(true)">
+                        <option value="ForAgainst">For / Against</option>
+                        <option value="ElectPlayer">Elect player</option>
+                        <option value="ElectPlanet">Elect planet</option>
+                        <option value="ElectLaw">Elect law</option>
+                        <option value="ElectObj">Elect scored secret objective</option>
+                        <option value="ElectStrategy">Elect strategy card</option>
+                        <option value="ElectOther">Elect other proposal</option>
+                    </select>
+                </label>
+                <label id="idCustomAgendaOutcomes" hidden>Eligible outcomes (one per line)
+                    <textarea name="outcomes" rows="3"></textarea>
+                </label>
+            </div>
+            <output name="message" aria-live="polite"></output>
+            <div class="clAgendaActions">
+                <button type="submit" id="idConfirmAgendaReveal" disabled>Record reveal</button>
+                <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="idAgendaBallotDialog" class="clAgendaDialog" aria-labelledby="idAgendaBallotTitle">
+        <h2 id="idAgendaBallotTitle"></h2>
+        <form id="idAgendaBallotForm" onsubmit="submitAgendaBallot(event)">
+            <fieldset id="idAgendaBallotFactions">
+                <legend>Choose an outcome</legend>
+                <div class="clAgendaFactionGrid"></div>
+            </fieldset>
+            <fieldset id="idAgendaVoteCount">
+                <legend>Votes</legend>
+                <button type="button" aria-label="Subtract one vote" onclick="this.form.elements.votes.stepDown()">−</button>
+                <input name="votes" aria-label="Vote count" type="number" inputmode="numeric" min="0" max="999999" required>
+                <button type="button" aria-label="Add one vote" onclick="this.form.elements.votes.stepUp()">+</button>
+            </fieldset>
+            <output name="message" aria-live="polite"></output>
+            <div class="clAgendaActions">
+                <button type="submit">Save ballot</button>
+                <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="idAgendaRulingDialog" class="clAgendaDialog" aria-labelledby="idAgendaRulingTitle">
+        <h2 id="idAgendaRulingTitle"></h2>
+        <form id="idAgendaRulingForm" onsubmit="submitAgendaRuling(event)">
+            <p id="idRulingResult" aria-live="polite"></p>
+            <div id="idSpeakerChoices" class="clAgendaActions"></div>
+            <p id="idRulingEffect"></p>
+            <details id="idRulingPoints"><summary>VP changes</summary>
+                <fieldset class="clAgendaVP"></fieldset>
+            </details>
+            <details id="idRulingAdmin"><summary>Adjust ruling</summary>
+                <label>Actual outcome <select name="outcome" required onchange="selectAgendaRulingOutcome()"></select></label>
+                <label>Speaker tie-break <input type="checkbox" name="tieBreak"></label>
+                <label>Enact as an active law <input type="checkbox" name="enacted" onchange="renderRulingResult()"></label>
+                <label>Repeal active law <select name="repeal" onchange="renderRulingResult()"></select></label>
+                <label>Ruling notes <textarea name="note" rows="2"></textarea></label>
+            </details>
+            <output name="message" aria-live="polite"></output>
+            <div class="clAgendaActions">
+                <button type="submit" id="idConfirmRuling">Confirm ruling</button>
+                <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+            </div>
+        </form>
     </dialog>
 
     <div id="idVPMeter" class="header">
@@ -1033,18 +1131,7 @@
     <!-- AGENDA TAB -->
     <!-- --------------------------------------------- -->
     <div id="idAgendaTab" class="tabcontent">
-        <div class="classCenter"><button type="button" class="clPhaseScoreButton" data-table-label="scoreVP" onclick="openPhaseScore()"></button></div>
-        <div id="idAgendaVotePage" class="clDisplayNone">
-            <h2 id="idAgendaIdx" class="classCenter">First Agenda</h2>
-            <button class="clVoteType" onclick="FctNewVote('ForAgainst')"><span class="_en">Elect For/Against</span><span class="_fr">Elire Pour ou Contre</span><span class="_de">Stimme Für / Gegen</span><span class="_ru">Голосование за/против</span><span class="_sp">A favor / En contra</span><span class="_cn">赞同反对投票</span><span class="_pl">Głosowanie Za/Przeciw</span></button>
-            <button class="clVoteType" onclick="FctNewVote('ElectPlayer')"><span class="_en">Elect Player</span><span class="_fr">Elire un joueur</span><span class="_de">Wähle einen Spieler</span><span class="_ru">Выбор игрока</span><span class="_sp">Elige Jugador</span><span class="_cn">选举玩家</span><span class="_pl">Wyłońcie Gracza</span></button>
-            <button class="clVoteType" onclick="FctNewVote('ElectPlanet')"><span class="_en">Elect Planet</span><span class="_fr">Elire une planète</span><span class="_de">Wähle einen Planeten</span><span class="_ru">Выбор планеты</span><span class="_sp">Elige Planeta</span><span class="_cn">选举星球</span><span class="_pl">Wbierzcie Planetę</span></button>
-            <button class="clVoteType" onclick="FctNewVote('ElectLaw')"><span class="_en">Elect Law</span><span class="_fr">Elire une loi</span><span class="_de">Wähle Gesetz</span><span class="_ru">Выбор закона</span><span class="_sp">Elige Ley</span><span class="_cn">选举法律</span><span class="_pl">Wbierzcie Prawo</span></button>
-            <button class="clVoteType" onclick="FctNewVote('ElectObj')"><span class="_en">Elect Secret Objective</span><span class="_fr">Elire un objectif secret</span><span class="_de">Wähle ein geheimes Ziel</span><span class="_ru">Выбор секретной цели</span><span class="_sp">Elige un Objetivo Secreto</span><span class="_cn">选举秘密目标</span><span class="_pl">Wybór Tajnego Celu</span></button>
-            <button class="clVoteType" onclick="FctNewVote('ElectOther')"><span class="_en">Elect other proposal</span><span class="_fr">Elire une proposition autre</span><span class="_de">Wähle einen anderen Vorschlag</span><span class="_ru">Выдвинуть другое предложение</span><span class="_sp">Elige Otra Propuesta</span><span class="_cn">选举其他议案</span><span class="_pl">Dobierzcie kartę głosowania</span></button>
-            <br />
-            <button class="clVoteType" onclick="fctAgendaNext()"><span class="_en">Skip</span><span class="_fr">Passer</span><span class="_de">Nächster</span><span class="_ru">Пропустить</span><span class="_sp">Pasar</span><span class="_cn">跳过</span><span class="_pl">Pomiń</span></button>
-        </div>
+        <section id="idPoliticalAgenda"></section>
         <div id="idAgendaStepPage">
           <p class="clh3 classCenter _en">Influence counters</p>
           <p class="clh3 classCenter _fr">Compteurs d'influence</p>
@@ -1105,15 +1192,8 @@
             </span>
           </div>
           <br/>
-            <p class="clh3 classCenter _en">Resolve 2 Agendas</p>
-            <p class="clh3 classCenter _fr">Résoudre 2 Projets</p>
-            <!-- TODO Missing translations !! -->
-            <p class="clh3 classCenter _de">Resolve 2 Agendas</p>
-            <!-- TODO Missing translations !! -->
-            <p class="clh3 classCenter _ru">Resolve 2 Agendas</p>
-            <p class="clh3 classCenter _sp ">Resolver 2da Agenda</p>
-            <p class="clh3 classCenter _cn ">进行两个议程</p>
-            <p class="clh3 classCenter _pl ">Rozpatrz 2 zagadnienia polityczne</p>
+          <details class="clAgendaSteps">
+            <summary>Agenda phase steps</summary>
             <div class="clAlignText _en">
                 <h3 class="clOverable">1. Reveal and read the Agenda</h3>
                 <h3 class="clOverable">2. Apply "<u>When</u> an agenda is revealed"</h3>
@@ -1148,7 +1228,7 @@
                 <h3 class="clOverable">5. Voting</h3>
                 <h3 class="clOverable">6. Result & resolve</h3>
             </div>
-            </div> <div class="clAlignText _sp ">
+            <div class="clAlignText _sp ">
                 <h3 class="clOverable ">1. Mostrar la carta del Consejo Galáctico</h3>
                 <h3 class="clOverable ">2. Aplicar "<u>Cuando</u> la agenda es revelada"</h3>
                 <h3 class="clOverable">3. Aplicar "<u>Despues</u> que una agenda es revelada"</h3>
@@ -1172,8 +1252,11 @@
                 <h3 class="clOverable">5. Głosowanie</h3>
                 <h3 class="clOverable">6. Rozpatrzenie wyniku głosowania</h3>
             </div>
-            <br />
-            <button class="clVoteType" onclick="fctAgendaEnd()"><span class="_en">Next</span><span class="_fr">Suivant</span><span class="_de">Nächster</span><span class="_ru">Далее</span><span class="_sp">Siguiente</span><span class="_cn">继续</span><span class="_pl">Dalej</span></button>
+          </details>
+        </div>
+        <div class="clPhaseScoreButtons">
+            <button type="button" class="clPhaseScoreButton" data-table-label="scoreVP" onclick="openPhaseScore()"></button>
+            <button type="button" id="idEndAgendaPhase" onclick="fctAgendaEnd()">End agenda phase</button>
         </div>
     </div>
 
@@ -1183,6 +1266,10 @@
     <!-- --------------------------------------------- -->
     <div id="idVotesTab" class="tabcontent">
         <div class="classCenter"><button type="button" class="clPhaseScoreButton" data-table-label="scoreVP" onclick="openPhaseScore()"></button></div>
+        <div class="classCenter clSavedAgenda">
+            <p>This saved vote is ready to attach to a physical agenda card.</p>
+            <button type="button" onclick="openAgendaReveal(true)">Record drawn agenda</button>
+        </div>
         <br/>
         <div  class="classCenter">
             <h2 id="idPlayerToVote" type="text" value="t"></h2>
@@ -1546,7 +1633,7 @@
             <button type="button" id="idKeyConfirm" class="classNumKey" onclick="FctKeypadInput(255)"><span class="_en">Confirm</span><span class="_fr">Confirmer</span><span class="_de">Bestätigen</span><span class="_ru">Подтвердить</span><span class="_sp">Confirmar</span><span class="_cn">确认</span><span class="_pl">Zatwierdź</span></button>
         </div>
         <div class="classCenter">
-            <button id="idAgendaNext" class="clMarginAutoOnly" onclick="fctAgendaNext()"><span class="_en">Next</span><span class="_fr">Suivant</span><span class="_de">Nächster</span><span class="_ru">Далее</span><span class="_sp">Siguiente</span><span class="_cn">继续</span><span class="_pl">Dalej</span></button>
+            <button id="idAgendaNext" class="clMarginAutoOnly" onclick="fctAgendaNext()"><span class="_en">Record agenda and ruling</span><span class="_fr">Suivant</span><span class="_de">Nächster</span><span class="_ru">Далее</span><span class="_sp">Siguiente</span><span class="_cn">继续</span><span class="_pl">Dalej</span></button>
         </div>
     </div>
 
@@ -1864,31 +1951,26 @@
             <br />
             <div class="clLine">
                 <div class="clModalText">
-                    <span class="clBold _en">During Agenda phase, show detailed voting steps instead of vote counter</span>
-                    <span class="clBold _fr">Afficher les étapes de la phase Projet au lieu du compteur de votes</span>
-                    <span class="clBold _de">Show detailed voting steps during Agenda phase instead of vote counter</span>
-                    <span class="clBold _ru">Show detailed voting steps during Agenda phase instead of vote counter</span>
-                    <span class="clBold _sp">Durante la fase de Concejo Galáctico, muestra una guia detallada del proceso, en lugar de un contador de votos</span>
-                    <span class="clBold _cn">议会阶段，不显示计票器而改为显示投票详细步骤</span>
-                    <span class="clBold _pl">Pokaż szczegółowe kroki głosowania podczas Fazy Dyplomacji zamiast licznika głosów</span>
+                    <span class="clBold _en">Show detailed Agenda phase steps and influence counters</span>
+                    <span class="clBold _fr">Afficher les étapes de la phase Projet et les compteurs d’influence</span>
+                    <span class="clBold _de">Show detailed Agenda phase steps and influence counters</span>
+                    <span class="clBold _ru">Show detailed Agenda phase steps and influence counters</span>
+                    <span class="clBold _sp">Mostrar los pasos de la fase de Concejo Galáctico y los contadores de influencia</span>
+                    <span class="clBold _cn">显示议会阶段的详细步骤和影响力计数器</span>
+                    <span class="clBold _pl">Pokaż kroki Fazy Dyplomacji i liczniki wpływów</span>
                     <label id="idOptionAgendaPage" class="switch clFloatRight">
                         <input id="idAgendaPageCheck" type="checkbox" checked>
                         <span class="checker"></span>
                     </label>
-                    <br />
-                    <span class="_en">Uncheck to use the old and complex voting system.</span>
-                    <span class="_fr">Désactiver pour utiliser l'ancien systeme complexe de votes.</span>
-                    <span class="_de">Uncheck to use the old and complex voting system.</span>
-                    <!-- TODO Missing translations !! -->
-                    <span class="_ru">Uncheck to use the old and complex voting system.</span>
-                    <!-- TODO Missing translations !! -->
-                    <span class="_sp">Si no esta marcado, se utiliza el viejo y complejo sistema de votación.</span>
-                    <span class="_cn">取消选择来使用老版复杂投票系统.</span>
-                    <span class="_pl">Odznacz, aby korzystać ze starego i skomplikowanego systemu głosowania.</span>
-                    <br />
                 </div>
             </div>
             <br />
+            <form class="clGameMapForm" onsubmit="submitGameMap(event)">
+                <label>TTS map string <input name="map" type="text" maxlength="4096" autocomplete="off" spellcheck="false"></label>
+                <button type="submit">Apply map</button>
+                <small>Filters planet choices for new agendas. Clear the field and apply to use the full list.</small>
+                <output name="message" aria-live="polite"></output>
+            </form>
             <div class="classCenter">
                 <br />
                 <span id="idOptionNote">
@@ -2219,6 +2301,7 @@
     <script src="ti4/lang.js"></script>
     <script src="ti4/recovery.js"></script>
     <script src="ti4/main.js"></script>
+    <script src="ti4/map-planets.js"></script>
     <script src="ti4/setup.js"></script>
     <script src="ti4/strategies.js"></script>
     <script src="ti4/status.js"></script>
@@ -2226,6 +2309,8 @@
     <script src="ti4/scoring-data.js"></script>
     <script src="ti4/tracking.js"></script>
     <script src="ti4/table.js"></script>
+    <script src="ti4/agenda-data.js"></script>
+    <script src="ti4/politics.js"></script>
     <script src="ti4/news.js"></script>
 </body>
 </html>
