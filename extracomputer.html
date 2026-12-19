@@ -230,6 +230,11 @@
             </div>
             <input type="range" min="3" max="8" value="6" class="slider" oninput="FctSetupNbPlayer(this.value)"></input>
             <br/>
+            <div id="idMiltyLayout" hidden>
+                <label><input id="idMiltyHyperlanes" type="checkbox" onchange="updateSetupMap()">
+                    Use hyperlanes for Milty Draft
+                </label>
+            </div>
             <p class="_en">IMPORTANT: Respect the players placement around the table</p>
             <p class="_en"><i style="color:grey">The map layout is just for indication and does not matter for the tool</i></p>
             <p class="_fr">IMPORTANT: Respecter le placement des joueurs autour de la table</p>
@@ -296,6 +301,10 @@
             <br/>
             <button onclick="location.reload()"><span class="_en">Cancel</span><span class="_fr">Annuler</span><span class="_de">Abbrechen</span><span class="_ru">Отмена</span><span class="_sp">Cancelar</span><span class="_cn">取消</span><span class="_pl">Anuluj</span></button>
             <button id="idStartGame" onclick="fctNext(1)"><span class="_en">Next</span><span class="_fr">Suivant</span><span class="_de">Nächster</span><span class="_ru">Далее</span><span class="_sp">Siguiente</span><span class="_cn">继续</span><span class="_pl">Dalej</span></button>
+            <p id="idMiltyDraftHelp" hidden>
+                Enter seats clockwise from the <span id="idMiltyFirstSeat">top left</span>. Paste the finished draft’s TTS map string on the next setup screen.
+                <a href="https://milty.shenanigans.be/" target="_blank" rel="noopener">Open Milty Draft</a>
+            </p>
         </div>
 
         <div id="idGetReadyScreen" class="clGameScreen">
@@ -674,6 +683,11 @@
             <button type="button" class="clVPCount" onclick="openScoreHistory(7)">00</button>
         </div>
     </div>
+
+    <details id="idPhaseObjectives" open hidden>
+        <summary>Face-up public objectives</summary>
+        <div id="idPhaseObjectiveList"></div>
+    </details>
 
     <!-- --------------------------------------------- -->
     <!-- NAV MENU -->
@@ -2306,6 +2320,7 @@
     <script src="ti4/strategies.js"></script>
     <script src="ti4/status.js"></script>
     <script src="ti4/votes.js"></script>
+    <script src="ti4/public-objectives.js"></script>
     <script src="ti4/scoring-data.js"></script>
     <script src="ti4/tracking.js"></script>
     <script src="ti4/table.js"></script>

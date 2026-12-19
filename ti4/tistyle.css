@@ -227,6 +227,44 @@ body {
     width: 25%;
 }
 
+.clMiltyHyperlanes {
+    display: grid;
+    width: min(95%, 36rem);
+    height: auto;
+    grid-template-areas: "left-home right-home"
+                         "map map"
+                         "left-away right-away";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto clamp(10rem, 28vh, 18rem) auto;
+    gap: .5rem;
+}
+
+.clMiltyHyperlanes :is(.clTopTable, .clCenterTable, .clLeftTable, .clRightTable, .clSideMargin) {
+    display: contents;
+}
+
+.clMiltyHyperlanes #idTable { grid-area: map; }
+.clMiltyHyperlanes #idLeftTable .classSetPlayerFrame:first-child { grid-area: left-home; }
+.clMiltyHyperlanes #idTopTable .classSetPlayerFrame:first-child { grid-area: right-home; }
+.clMiltyHyperlanes #idRightTable .classSetPlayerFrame:first-child { grid-area: right-away; }
+.clMiltyHyperlanes #idBottomTable .classSetPlayerFrame:first-child { grid-area: left-away; }
+.clMiltyHyperlanes .classSetPlayerFrame { width: min(90%, 10rem); }
+
+.clFivePlayerHyperlanes {
+    grid-template-areas: "left-home right-home ."
+                         "map map side-home"
+                         "left-away right-away .";
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(6rem, .9fr);
+    align-items: center;
+}
+
+.clFivePlayerHyperlanes #idLeftTable .classSetPlayerFrame:first-child { grid-area: side-home; }
+.clFivePlayerHyperlanes #idTopTable .classSetPlayerFrame:first-child { grid-area: right-away; }
+.clFivePlayerHyperlanes #idRightTable .classSetPlayerFrame:first-child { grid-area: left-away; }
+.clFivePlayerHyperlanes #idRightTable .classSetPlayerFrame:nth-child(2) { grid-area: left-home; }
+.clFivePlayerHyperlanes #idBottomTable .classSetPlayerFrame:first-child { grid-area: right-home; }
+.clFivePlayerHyperlanes .classPlayerRaceName { overflow-wrap: anywhere; }
+
 .clSetColor {
     background-color: #112B9B;
     color: #ffffff;
@@ -1184,6 +1222,37 @@ button:disabled{
 #idStatus1 .clStatusObjectives h3 { font-size: 1.15em; }
 .clStatusObjectives button { height: auto; white-space: normal; }
 
+#idPhaseObjectives {
+    max-width: 48rem;
+    margin: .5rem auto 1rem;
+    padding-inline: .75rem;
+    overflow-wrap: anywhere;
+}
+
+#idPhaseObjectives summary {
+    cursor: pointer;
+    font-weight: bold;
+    color: #ffe6a8;
+}
+
+#idPhaseObjectiveList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem 1.5rem;
+    padding-block: .4rem;
+    border-bottom: 1px solid #758399;
+}
+
+#idPhaseObjectiveList > div { flex: 1 1 16rem; min-width: 0; }
+#idPhaseObjectiveList h3 { margin: 0; font-size: 1em; }
+#idPhaseObjectiveList ul { margin: .2rem 0; padding-inline-start: 1.25rem; }
+#idPhaseObjectiveList img {
+    width: 1.25em;
+    height: 1.25em;
+    margin-inline-start: .35em;
+    vertical-align: middle;
+}
+
 .clObjectiveCards {
     --objective-border: #b17814;
     --objective-top: #ffe187;
@@ -2057,9 +2126,12 @@ input[type=number]::-webkit-outer-spin-button {
 #idStrategyTable .classFactionIcon { margin-top: .25em; }
 .clPassed { grid-column: 1 / -1; color: #ffdf92; font-size: .8em; font-weight: bold; }
 .clNavBar :focus-visible,
+#idPhaseObjectives :focus-visible,
 #idVPMeter :focus-visible,
 #idTracking :focus-visible,
 .clGameMapForm :focus-visible,
+#idMiltyLayout :focus-visible,
+#idMiltyDraftHelp :focus-visible,
 #idLawReference :focus-visible,
 .tabcontent :focus-visible,
 #idContinueButton:focus-visible {

@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Extracomputer</title>
+    <link rel="icon" href="ti4/img/icon.png">
+    <link rel="stylesheet" href="ti4/tistyle.css">
+    <link rel="stylesheet" href="rebuild/style.css?v=laws">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Aldrich|Audiowide">
+    <script defer src="ti4/ti4.js"></script>
+    <script defer src="ti4/map-planets.js"></script>
+    <script defer src="rebuild/tidraft.js"></script>
+    <script defer src="rebuild/map-systems.js"></script>
+    <script defer src="rebuild/map.js"></script>
+    <script defer src="rebuild/clocks.js"></script>
+    <script defer src="rebuild/strategy.js?v=agenda"></script>
+    <script defer src="rebuild/action.js?v=clocks"></script>
+    <script defer src="ti4/public-objectives.js"></script>
+    <script defer src="rebuild/scoring.js?v=agenda"></script>
+    <script defer src="ti4/agenda-data.js"></script>
+    <script defer src="rebuild/laws.js"></script>
+    <script defer src="rebuild/agenda.js?v=laws"></script>
+    <script defer src="rebuild/status.js?v=agenda"></script>
+    <script defer src="rebuild/save.js?v=agenda"></script>
+    <script defer src="rebuild/game.js?v=agenda"></script>
+</head>
+<body class="rebuild">
+    <header id="operator-header" class="clNavBar rebuild-header" hidden>
+        <h1>Extracomputer</h1>
+        <div class="save-controls">
+            <button id="download-save" type="button">Download save</button>
+            <button id="restore-save" type="button">Restore save</button>
+            <input id="save-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <a id="open-display" href="?view=table" target="extracomputer-table">Open Table Display</a>
+    </header>
+    <main>
+        <p id="save-status" role="status" hidden></p>
+        <p id="sync-error" role="alert" hidden></p>
+        <form id="draft-import" hidden>
+            <label for="draft-link">Completed TIdraft link</label>
+            <div class="draft-controls">
+                <input id="draft-link" type="url" required placeholder="https://tidraft.com/draft/…">
+                <button id="import-draft" type="submit">Import draft</button>
+            </div>
+            <p id="draft-status" role="status"></p>
+        </form>
+        <form id="setup" hidden>
+            <h2 id="setup-heading" tabindex="-1">Game setup</h2>
+            <button id="discard-draft" type="button" hidden>Return to manual setup</button>
+            <div class="setup-settings">
+                <label>Seats
+                    <select id="seat-count">
+                        <option>4</option>
+                        <option>5</option>
+                        <option>6</option>
+                    </select>
+                </label>
+                <label>VP target
+                    <input id="vp-target" type="number" min="1" max="20" value="10" required>
+                </label>
+                <label>Starting Speaker
+                    <select id="speaker" required></select>
+                </label>
+            </div>
+            <fieldset class="expansions">
+                <legend>Expansions</legend>
+                <label><input id="prophecy-of-kings" type="checkbox" checked> Prophecy of Kings</label>
+                <label><input id="thunders-edge" type="checkbox" checked> Thunder’s Edge</label>
+            </fieldset>
+            <details id="preview-map" class="draft-map" hidden>
+                <summary>Review map</summary>
+                <div class="map-content"></div>
+            </details>
+            <fieldset class="setup-seats">
+                <legend>Seats in clockwise order</legend>
+                <div id="seat-controls"></div>
+            </fieldset>
+            <button id="start-game" type="submit">Start game</button>
+        </form>
+        <section id="game" aria-labelledby="phase" hidden>
+            <header class="game-heading">
+                <span id="round"></span>
+                <h2 id="phase" tabindex="-1"></h2>
+                <span id="target"></span>
+                <div id="clocks" hidden>
+                    <span>Turn <time id="turn-clock">00:00:00</time></span>
+                    <span>Game <time id="game-clock">00:00:00</time></span>
+                    <strong id="clocks-paused" hidden>Paused</strong>
+                    <button id="toggle-clocks" type="button" hidden>Pause</button>
+                    <button id="show-laws" type="button" aria-haspopup="dialog" hidden>Laws &amp; agendas</button>
+                </div>
+            </header>
+            <div id="phase-cues" class="phase-cues" aria-live="polite" hidden>
+                <div id="current-cue">
+                    <img class="cue-emblem" alt="" hidden>
+                    <div class="cue-copy">
+                        <span id="current-label"></span>
+                        <strong id="current-faction"></strong>
+                        <span id="action-turn-number" class="action-turn-number" hidden></span>
+                    </div>
+                </div>
+                <div id="next-cue">
+                    <img class="cue-emblem" alt="" hidden>
+                    <div class="cue-copy">
+                        <span>Next</span>
+                        <strong id="next-faction"></strong>
+                    </div>
+                </div>
+                <p id="strategy-complete" hidden>Strategy picks complete</p>
+            </div>
+            <section id="agenda-panel" aria-labelledby="agenda-heading" hidden>
+                <h3 id="agenda-heading"></h3>
+                <ul id="agenda-tally" aria-label="Vote tally"></ul>
+                <p id="agenda-result" role="status" hidden></p>
+                <div id="agenda-controls" hidden>
+                    <form id="agenda-draw">
+                        <label><span id="agenda-name-label">Agenda drawn</span>
+                            <input type="text" id="agenda-name" list="agenda-catalog" autocomplete="off" placeholder="Find a card or enter its name" required>
+                        </label>
+                        <datalist id="agenda-catalog"></datalist>
+                        <label>Voting options
+                            <select id="agenda-mode">
+                                <option value="ForAgainst">For / Against</option>
+                                <option value="ElectPlayer">Elect a faction</option>
+                                <option value="ElectStrategy">Elect a strategy card</option>
+                                <option value="ElectLaw" disabled>Elect an active law</option>
+                                <option value="custom">Custom outcomes</option>
+                            </select>
+                        </label>
+                        <label hidden>Outcomes, one per line
+                            <textarea id="agenda-options" rows="4" required disabled></textarea>
+                        </label>
+                        <button type="submit" id="start-vote">Start voting</button>
+                        <button type="button" id="finish-agenda" hidden></button>
+                    </form>
+                    <form id="agenda-ballot" hidden>
+                        <label><span id="ballot-label"></span>
+                            <select id="ballot-outcome" required></select>
+                        </label>
+                        <label>Votes cast
+                            <input type="number" id="ballot-votes" min="1" max="9007199254740991" step="1" required>
+                        </label>
+                        <button type="submit" id="cast-votes">Record votes</button>
+                        <button type="button" id="abstain">Abstain</button>
+                        <button type="button" id="cancel-ballot" hidden>Cancel edit</button>
+                    </form>
+                    <form id="agenda-ruling" hidden>
+                        <label>Actual outcome <select id="agenda-winner" required></select></label>
+                        <label id="enact-control"><input type="checkbox" id="enact-law"> Enact as law</label>
+                        <label hidden>Repeal active law <select id="repeal-law"></select></label>
+                        <button type="submit" id="confirm-outcome">Confirm outcome</button>
+                    </form>
+                    <section id="ballot-review" aria-labelledby="ballot-review-heading" hidden>
+                        <h4 id="ballot-review-heading">Edit a ballot</h4>
+                        <div id="agenda-ballots"></div>
+                    </section>
+                </div>
+            </section>
+            <div id="phase-speaker-control" class="phase-speaker-control" hidden>
+                <label>Speaker <select id="phase-speaker"></select></label>
+            </div>
+            <section id="strategy-controls" aria-labelledby="strategy-cards-heading" hidden>
+                <h3 id="strategy-cards-heading">Pick a strategy card</h3>
+                <div id="strategy-picker" class="strategy-picker"></div>
+            </section>
+            <dialog id="politics-speaker" aria-labelledby="politics-title">
+                <h2 id="politics-title">Politics</h2>
+                <p>Who should be Speaker?</p>
+                <div id="speaker-choices" class="strategy-picker"></div>
+                <form method="dialog"><button>Decide later</button></form>
+            </dialog>
+            <details id="strategy-corrections" class="strategy-corrections" hidden>
+                <summary>Correct strategy picks</summary>
+                <p>Choosing a card already assigned swaps the two picks.</p>
+                <div id="strategy-pick-edits" class="strategy-pick-edits"></div>
+                <button id="undo-strategy-pick" type="button">Undo last pick</button>
+            </details>
+            <section id="initiative-review" aria-labelledby="initiative-heading" hidden>
+                <h3 id="initiative-heading">Action initiative</h3>
+                <ol id="initiative-order" class="initiative-order"></ol>
+                <div id="initiative-controls" class="initiative-controls" hidden>
+                    <button id="reset-initiative" type="button" hidden>Reset initiative</button>
+                    <button id="start-action" type="button">Start Action</button>
+                </div>
+            </section>
+            <div id="action-panel" class="action-panel" hidden>
+                <div id="action-controls" class="action-controls" hidden>
+                    <button id="end-action-turn" type="button">End turn</button>
+                    <button id="pass-action-turn" type="button">Pass</button>
+                    <div id="action-card-controls" class="action-controls"></div>
+                </div>
+                <button id="undo-action" type="button">Undo</button>
+                <details id="action-corrections" class="strategy-corrections" hidden>
+                    <summary>Correct Action Phase</summary>
+                    <label class="action-active-control">Active faction <select id="action-active-seat"></select></label>
+                    <ol id="action-initiative-order" class="initiative-order" aria-label="Action initiative and passes"></ol>
+                </details>
+            </div>
+            <label class="custodians-control" hidden>
+                <input id="custodians-removed" type="checkbox">
+                Custodians token removed from Mecatol Rex
+            </label>
+            <section id="scoring" aria-label="Objectives and victory points">
+                <div class="score-tools">
+                    <h3>Public objectives</h3>
+                    <button type="button" id="reveal-objective">Reveal objective</button>
+                    <button type="button" id="record-score">Score VP</button>
+                    <button type="button" id="show-history">Score history</button>
+                </div>
+                <ul id="public-objectives"></ul>
+            </section>
+            <section id="status-guide" aria-labelledby="status-heading" hidden>
+                <h3 id="status-heading"></h3>
+                <ol id="status-list"></ol>
+                <div class="status-advance">
+                    <span id="status-next"></span>
+                    <button id="advance-phase" type="button" hidden></button>
+                </div>
+            </section>
+            <ol id="seats" aria-label="Seats in clockwise order"></ol>
+            <details id="game-map" class="draft-map" hidden>
+                <summary>Map</summary>
+                <div class="map-content"></div>
+            </details>
+        </section>
+        <button id="new-game" type="button" hidden>New game</button>
+    </main>
+    <dialog id="laws-dialog" class="score-dialog" aria-labelledby="laws-title">
+        <header>
+            <h2 id="laws-title">Active laws</h2>
+            <form method="dialog"><button>Close</button></form>
+        </header>
+        <p id="no-laws" hidden>No active laws.</p>
+        <ul id="active-laws"></ul>
+        <h3>Agenda history</h3>
+        <div id="agenda-history"></div>
+    </dialog>
+    <dialog id="objective-dialog" class="score-dialog" aria-labelledby="objective-title">
+        <form id="objective-form">
+            <h2 id="objective-title">Reveal public objective</h2>
+            <label>Objective
+                <input type="text" id="objective-name" required list="objective-catalog" autocomplete="off" placeholder="Find a card or enter its name">
+            </label>
+            <datalist id="objective-catalog"></datalist>
+            <label>Stage
+                <select id="objective-stage">
+                    <option value="1">Stage I · 1 VP</option>
+                    <option value="2">Stage II · 2 VP</option>
+                </select>
+            </label>
+            <div class="score-buttons">
+                <button type="submit">Reveal</button>
+                <button type="button" class="cancel-score">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="score-dialog" class="score-dialog" aria-labelledby="score-title">
+        <form id="score-form">
+            <h2 id="score-title">Score VP</h2>
+            <label>Faction <select id="score-faction" required></select></label>
+            <label>Source
+                <select id="score-kind">
+                    <option value="public">Public objective</option>
+                    <option value="secret">Scored and revealed secret</option>
+                    <option value="other">Other VP</option>
+                </select>
+            </label>
+            <label>Revealed objective <select id="score-public" required></select></label>
+            <label>Secret objective <input id="score-secret" type="text" required list="secret-catalog" autocomplete="off"></label>
+            <datalist id="secret-catalog"></datalist>
+            <label class="secret-confirm"><input id="score-revealed" type="checkbox" required> Scored and revealed to the table</label>
+            <label>Source name <input id="score-source" type="text" required placeholder="e.g. Custodians token"></label>
+            <label>Victory points <input id="score-points" type="number" required min="1" value="1"></label>
+            <p id="score-error" role="alert" hidden></p>
+            <div class="score-buttons">
+                <button type="submit" id="save-score">Record score</button>
+                <button type="button" class="cancel-score">Cancel</button>
+                <button type="button" id="remove-score">Remove score</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="history-dialog" class="score-dialog" aria-labelledby="history-title">
+        <h2 id="history-title">Score history</h2>
+        <ol id="score-history"></ol>
+        <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <template id="map-template">
+        <div class="map-board">
+            <div class="map-tiles" role="group" aria-label="Galaxy map"></div>
+        </div>
+        <div class="map-legendary-tooltip" role="tooltip" hidden></div>
+        <div class="map-inspector">
+            <div aria-live="polite">
+                <h3 class="map-system-name"></h3>
+                <p class="map-system-detail" hidden></p>
+                <ul class="map-world-list" hidden></ul>
+                <div class="map-legendary-detail" hidden></div>
+            </div>
+            <div class="map-value-key" aria-label="Map values">
+                <span class="map-resources">Resources</span>
+                <span class="map-influence">Influence</span>
+            </div>
+            <div class="map-editor" hidden>
+                <label>Tile ID or ID@rotation
+                    <input type="text" pattern="[a-zA-Z0-9\-]+(@(0|60|120|180|240|300))?"
+                        placeholder="e.g. 85A@180" spellcheck="false" disabled>
+                </label>
+            </div>
+        </div>
+    </template>
+    <template id="legendary-planet-template">
+        <div class="legendary-heading">
+            <span class="legendary-orb" aria-hidden="true"></span>
+            <div>
+                <strong class="legendary-name"></strong>
+                <div class="legendary-values"></div>
+            </div>
+        </div>
+        <p class="legendary-ability"></p>
+        <p class="legendary-effect"></p>
+    </template>
+    <template id="seat-controls-template">
+        <fieldset class="setup-seat">
+            <legend></legend>
+            <label class="seat-name">Player name <input type="text"></label>
+            <label>Faction <select required></select></label>
+            <label>Color <select required></select></label>
+            <div class="seat-order" hidden>
+                <button type="button">Move earlier</button>
+                <button type="button">Move later</button>
+            </div>
+        </fieldset>
+    </template>
+    <template id="display-seat-template">
+        <li class="display-seat">
+            <img class="faction-icon" alt="" hidden>
+            <div>
+                <div class="seat-heading">
+                    <span class="seat-rank" hidden></span>
+                    <span class="faction-name"></span>
+                    <strong class="seat-vp"></strong>
+                </div>
+                <div class="seat-details"></div>
+                <div class="seat-cards" hidden></div>
+            </div>
+        </li>
+    </template>
+</body>
+</html>
