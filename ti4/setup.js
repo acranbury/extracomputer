@@ -201,6 +201,21 @@ function fctSwitchLang(l)
 }
 
 
+function updateSetupMap()
+{
+    const playerCount = Number(document.getElementById("idPlayerSlider").textContent);
+    const supportsHyperlanes = playerCount === 4 || playerCount === 5;
+    const hyperlanes = supportsHyperlanes && document.getElementById("idMiltyHyperlanes").checked;
+    document.getElementById("idMiltyLayout").hidden = !supportsHyperlanes;
+    document.getElementById("idMiltyDraftHelp").hidden = !hyperlanes;
+    document.getElementById("idMiltyFirstSeat").textContent = playerCount === 5 ? "right side" : "top left";
+    const table = document.getElementById("idGameTable");
+    table.classList.toggle("clMiltyHyperlanes", hyperlanes);
+    table.classList.toggle("clFivePlayerHyperlanes", hyperlanes && playerCount === 5);
+    const image = playerCount + (hyperlanes ? "p-hyperlanes.png" : "p.png");
+    document.getElementById("idTable").style.backgroundImage = "url(ti4/img/" + image + ")";
+}
+
 function FctSetupNbPlayer(newNbPlayerValue)
 {
     // UPdate slider shown value
@@ -208,8 +223,7 @@ function FctSetupNbPlayer(newNbPlayerValue)
     var slidervalue = newNbPlayerValue;
     document.getElementById("idPlayerSlider").textContent = slidervalue;
 
-    /* Update map */
-    document.getElementById("idTable").style.backgroundImage = 'url(ti4/img/'+(slidervalue*1)+'p.png)';
+    updateSetupMap();
 
     /* Hide all */
     fctDisplayAll("classSetPlayerFrame", "none");

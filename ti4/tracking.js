@@ -215,12 +215,15 @@ function renderTableRecords()
     list.replaceChildren();
     const statusList = document.getElementById("idStatusObjectives");
     statusList.replaceChildren();
+    const phaseList = document.getElementById("idPhaseObjectiveList");
+    phaseList.replaceChildren();
     for (const [stage, label] of [[1, "Stage I"], [2, "Stage II"], [0, "Secrets made public"]]) {
         const cards = tableRecords.objectives.filter(card => card.stage === stage);
         if (!cards.length) continue;
         const title = document.createElement("h3");
         title.textContent = label;
         const stageList = document.createElement("ul");
+        const phaseStageList = document.createElement("ul");
         const faceUpList = document.createElement("ul");
         faceUpList.className = "clObjectiveCards";
         faceUpList.dataset.stage = stage;
@@ -250,6 +253,17 @@ function renderTableRecords()
                 claim.onclick = () => openObjectiveClaim(card);
                 faceUpCard.append(name, objectiveClaims(card, claims), claim, points);
                 faceUpList.append(faceUpCard);
+                if (stage !== 0) {
+                    const phaseCard = document.createElement("li");
+                    phaseCard.append(name.cloneNode(true), ` · ${points.textContent}`);
+                    for (const score of claims) {
+                        const icon = tableFactionIcon(score.seat);
+                        icon.alt = getPlayerFaction(score.seat, FACTION_NAME);
+                        icon.title = icon.alt;
+                        phaseCard.append(icon);
+                    }
+                    phaseStageList.append(phaseCard);
+                }
             }
             const toggle = document.createElement("button");
             toggle.type = "button";
@@ -272,6 +286,11 @@ function renderTableRecords()
             heading.textContent = label;
             statusList.append(heading, faceUpList);
         }
+        if (phaseStageList.children.length) {
+            const group = document.createElement("div");
+            group.append(title.cloneNode(true), phaseStageList);
+            phaseList.append(group);
+        }
         appendOptions(fields.sourceType, label, choices);
     }
     if (!statusList.children.length) {
@@ -279,6 +298,7 @@ function renderTableRecords()
         empty.textContent = "No face-up objectives recorded.";
         statusList.append(empty);
     }
+    if (!phaseList.children.length) phaseList.textContent = "No face-up public objectives recorded.";
     for (const [category, names] of Object.entries(victoryPointSources)) {
         appendOptions(fields.sourceType, category, names.map(([name]) => new Option(name, "named:" + name)));
     }

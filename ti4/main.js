@@ -111,6 +111,8 @@ function fctStartMenu()
 }
 
 function openTab(evt, tabName) {
+    document.getElementById("idPhaseObjectives").hidden =
+        !["idTurnOrderTab", "idAgendaTab", "idVotesTab"].includes(tabName);
     document.documentElement.classList.toggle("clAgendaDisplay", ["idAgendaTab", "idVotesTab"].includes(tabName));
     var i, tab, tablinks;
     tab = document.getElementsByClassName("tabcontent");

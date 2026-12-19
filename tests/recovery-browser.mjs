@@ -472,6 +472,20 @@ assert.match(await run('document.getElementById("idObjectiveMessage").textConten
 await run('Storage.prototype.setItem = writeCheckpoint; objectiveForm.requestSubmit()');
 assert.equal(await run('tableRecords.objectives.at(-1).id'), 'found-a-golden-age');
 assert.match(await run('document.getElementById("idStatusObjectives").textContent'), /Stage II.*Found a Golden Age.*2 VP/);
+assert.equal(await run('document.getElementById("idPhaseObjectives").checkVisibility()'), false);
+for (const tab of ['idTurnOrderTab', 'idAgendaTab', 'idVotesTab']) {
+    await run(`openTab("noButton", ${JSON.stringify(tab)})`);
+    assert.equal(await run('document.getElementById("idPhaseObjectives").checkVisibility()'), true);
+    assert.match(await run('document.getElementById("idPhaseObjectiveList").textContent'),
+        /Stage I.*Sway the Council.*1 VP.*Stage II.*Found a Golden Age.*2 VP/);
+    assert.equal(await run('document.querySelector("#idPhaseObjectiveList img").alt'),
+        await run('getPlayerFaction(0, FACTION_NAME)'));
+}
+await run(`openTableRecords(); document.querySelector('[aria-label="Retire Sway the Council"]').click()`);
+assert.doesNotMatch(await run('document.getElementById("idPhaseObjectiveList").textContent'), /Sway the Council/);
+await run(`document.querySelector('[aria-label="Restore Sway the Council"]').click(); closeTableRecords()`);
+assert.match(await run('document.getElementById("idPhaseObjectiveList").textContent'), /Sway the Council/);
+await run('openTab("noButton", "idStatusTab")');
 assert.equal(await run('document.getElementById("idChooseStatusObjective").hidden'), true);
 assert.equal(await run('document.getElementById("idObjectiveRevealDialog").open'), false);
 assert.deepEqual(await run('tableRecords.reveals'), [3]);
@@ -869,6 +883,58 @@ await run(`(() => {
 })()`);
 assert.ok(await run('catalogAgendaOutcomes("ElectPlanet").includes("Lodor")'));
 console.log('TTS map import, late planets, trait filtering, invalid tile handling, restore and clear passed');
+await reload();
+await run('fctStartScreen("newgame")');
+assert.equal(await run('document.getElementById("idMiltyLayout").hidden'), true);
+for (const count of [4, 5]) {
+    await run(`FctSetupNbPlayer(${count})`);
+    assert.equal(await run('document.getElementById("idMiltyLayout").hidden'), false);
+    assert.equal(await run('document.getElementById("idTable").style.backgroundImage'),
+        `url("ti4/img/${count}p.png")`);
+    await run('document.getElementById("idMiltyHyperlanes").click()');
+    assert.equal(await run('document.getElementById("idMiltyDraftHelp").hidden'), false);
+    assert.equal(await run('document.getElementById("idMiltyFirstSeat").textContent'), count === 4 ? 'top left' : 'right side');
+    assert.equal(await run('document.getElementById("idTable").style.backgroundImage'),
+        `url("ti4/img/${count}p-hyperlanes.png")`);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll(".classSetPlayerFrame"))
+        .filter(frame => getComputedStyle(frame).display !== "none")
+        .map(frame => getComputedStyle(frame).gridArea)`),
+        count === 4 ? ['right-home', 'left-home', 'right-away', 'left-away']
+            : ['right-away', 'side-home', 'left-away', 'left-home', 'right-home']);
+    for (const [width, height] of [[1280, 800], [390, 844]]) {
+        await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+        assert.deepEqual(await run(`(() => {
+            const seats = [...document.querySelectorAll("#idGameTable .classSetPlayerFrame")]
+                .filter(seat => seat.getClientRects().length);
+            const bounds = Object.fromEntries(seats.map(seat =>
+                [getComputedStyle(seat).gridArea, seat.getBoundingClientRect()]));
+            const { "left-home": topLeft, "right-home": topRight, "left-away": bottomLeft,
+                "right-away": bottomRight, "side-home": side } = bounds;
+            const map = document.getElementById("idTable").getBoundingClientRect();
+            return [
+                seats.length,
+                topLeft.right < topRight.left && bottomLeft.right < bottomRight.left,
+                Math.max(topLeft.bottom, topRight.bottom) < map.top,
+                map.bottom < Math.min(bottomLeft.top, bottomRight.top),
+                !side || (side.left > map.right && side.top > map.top && side.bottom < map.bottom),
+                seats.every(seat => {
+                    seat.scrollIntoView({block: "center"});
+                    const {x, y, width, height} = seat.getBoundingClientRect();
+                    return document.elementFromPoint(x + width / 2, y + height / 2)
+                        ?.closest(".classSetPlayerFrame") === seat;
+                })
+            ];
+        })()`), [count, true, true, true, true, true], `${count} clickable seats at ${width}×${height}`);
+    }
+    await send('Emulation.clearDeviceMetricsOverride');
+    await run('document.getElementById("idMiltyHyperlanes").click()');
+}
+await run('FctSetupNbPlayer(6)');
+assert.equal(await run('document.getElementById("idMiltyLayout").hidden'), true);
+assert.match(await run('document.getElementById("idTable").style.backgroundImage'), /\/6p\.png/);
+assert.deepEqual(await run('parseGameMap("83A0 87A2 85A5 19 0")'),
+    ['18', '83a', '87a', '85a', '19', '0']);
+console.log('four- and five-player Milty layouts, seat positions and map token import passed');
 assert.deepEqual(errors.filter(Boolean), []);
 ws.close();
 await fetch("http://127.0.0.1:" + port + "/json/close/" + target.id);
