@@ -1,0 +1,13 @@
+services:
+  extracomputer:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-4080}:3000"
+    environment:
+      OPERATOR_KEY: ${OPERATOR_KEY:?Set OPERATOR_KEY in .env}
+      PUSH_CONTACT: ${PUSH_CONTACT:-}
+    volumes:
+      - push-keys:/data
+volumes:
+  push-keys:

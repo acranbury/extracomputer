@@ -1,0 +1,10 @@
+{
+    "name": "Extracomputer Player",
+    "short_name": "Extracomputer",
+    "start_url": "/player.html",
+    "scope": "/player.html",
+    "display": "standalone",
+    "background_color": "#091326",
+    "theme_color": "#091326",
+    "icons": [{"src": "/ti4/img/icon.png", "type": "image/png", "sizes": "351x300"}]
+}

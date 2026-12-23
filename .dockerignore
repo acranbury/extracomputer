@@ -1,0 +1,12 @@
+**
+!rebuild.html
+!rebuild-offline.js
+!rebuild/
+!rebuild/**
+!ti4/
+!ti4/**
+!server/
+!server/package*.json
+!server/*.js
+!server/public/
+!server/public/**
