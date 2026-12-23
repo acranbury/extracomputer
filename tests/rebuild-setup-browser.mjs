@@ -1,5 +1,6 @@
 // Run with Node 22+ and Chromium using a disposable profile and --remote-debugging-port=9222.
 // Usage: node tests/rebuild-setup-browser.mjs [debugger port] [rebuild page URL] [--live-tidraft]
+import {waitFor, connect, choose, enter} from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -14,73 +15,6 @@ const debuggerUrl = 'http://127.0.0.1:' + (args[0] ?? 9222);
 const appUrl = args[1] ?? new URL('../rebuild.html', import.meta.url).href;
 const displayUrl = new URL(appUrl);
 displayUrl.searchParams.set('view', 'table');
-
-async function waitFor(check, description) {
-    for (let attempt = 0; attempt < 100; attempt++) {
-        const value = await check();
-        if (value) return value;
-        await delay(50);
-    }
-    assert.fail('Timed out waiting for ' + description);
-}
-
-async function connect(target) {
-    const socket = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => {
-        socket.onopen = resolve;
-        socket.onerror = reject;
-    });
-    let id = 0;
-    const pending = new Map();
-    const events = new Map();
-    const errors = [];
-    socket.onmessage = ({data}) => {
-        const message = JSON.parse(data);
-        if (message.method === 'Runtime.exceptionThrown') {
-            errors.push(message.params.exceptionDetails.text);
-        }
-        if (events.has(message.method)) {
-            events.get(message.method)(message.params);
-            events.delete(message.method);
-        }
-        const request = pending.get(message.id);
-        if (!request) return;
-        pending.delete(message.id);
-        if (message.error) request.reject(new Error(message.error.message));
-        else request.resolve(message.result);
-    };
-    function send(method, params = {}) {
-        return new Promise((resolve, reject) => {
-            pending.set(++id, {resolve, reject});
-            socket.send(JSON.stringify({id, method, params}));
-        });
-    }
-    async function run(expression) {
-        const {result, exceptionDetails} = await send('Runtime.evaluate', {expression, returnByValue: true, userGesture: true});
-        if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
-        return result.value;
-    }
-    const nextEvent = method => new Promise(resolve => events.set(method, resolve));
-    return {run, send, nextEvent, errors, close: () => socket.close()};
-}
-
-function choose(selector, text) {
-    return `{
-        const select = document.querySelector(${JSON.stringify(selector)});
-        const option = [...select.options].find(option => option.textContent === ${JSON.stringify(text)});
-        if (!option) throw new Error('Option missing: ' + ${JSON.stringify(text)});
-        select.value = option.value;
-        select.dispatchEvent(new Event('change', {bubbles: true}));
-    }`;
-}
-
-function enter(selector, value) {
-    return `{
-        const input = document.querySelector(${JSON.stringify(selector)});
-        input.value = ${JSON.stringify(value)};
-        input.dispatchEvent(new Event('input', {bubbles: true}));
-    }`;
-}
 
 const browser = await connect(await (await fetch(debuggerUrl + '/json/version')).json());
 const {browserContextId} = await browser.send('Target.createBrowserContext');
@@ -119,24 +53,32 @@ try {
         document.querySelector('#' + cue + '-cue')?.hidden === false ?
             document.querySelector('#' + cue + '-faction').textContent : null)`;
     const readTurn = 'document.querySelector("#action-turn-number").textContent';
+    const tvSizes = [[3840, 2160], [1920, 1080], [1280, 720]];
     const displaySize = (width, height) => display.send('Emulation.setDeviceMetricsOverride', {
         width, height, deviceScaleFactor: 1, mobile: false,
     });
+    const readEqualSeatSizes = `(() => {
+        const seats = [...document.querySelectorAll('#seats li')].map(seat => seat.getBoundingClientRect());
+        return seats.every(seat => Math.abs(seat.width - seats[0].width) < 1 &&
+            Math.abs(seat.height - seats[0].height) < 1);
+    })()`;
+    const readGoods = `[...document.querySelectorAll('#strategy-board li')].map(node => node.querySelector('b')?.textContent ?? '')`;
     const readWideLayout = `(() => {
         const bounds = selector => document.querySelector(selector).getBoundingClientRect();
-        const seats = [...document.querySelectorAll('#seats li')].map(seat => seat.getBoundingClientRect());
+        const board = document.querySelector('#strategy-board').hidden ? '#seats' : '#strategy-board';
+        const seats = [...document.querySelectorAll(board + (board === '#seats' ? ' li' : ' li > div'))].map(seat => seat.getBoundingClientRect());
         const game = bounds('#game');
-        const map = document.querySelector('#game-map');
         const current = bounds('#current-cue');
         return {
-            layout: seats.every(seat => Math.abs(seat.top - seats[0].top) < 1) ? 'row' :
-                seats.every((seat, i) => i < 3 ? seat.right <= current.left : seat.left >= current.right)
+            layout: board === '#strategy-board' && seats[0].top > seats[3].bottom && seats[7].top > seats[4].bottom &&
+                seats.every((seat, i) => !i || seat.left > seats[i - 1].left) ? 'arc' :
+                seats.every(seat => Math.abs(seat.top - seats[0].top) < 1) ? 'row' :
+                seats.every((seat, i) => i < Math.ceil(seats.length / 2) ? seat.right <= current.left : seat.left >= current.right)
                     ? 'council' : 'stacked',
-            fullWidth: Math.abs(seats[0].left - game.left) < 1 && Math.abs(seats.at(-1).right - game.right) < 1,
-            fits: document.documentElement.scrollWidth <= innerWidth && bounds('#seats').bottom <= innerHeight,
+            fullWidth: Math.abs(bounds(board).width - game.width) < 1,
+            fits: document.documentElement.scrollWidth <= innerWidth && bounds(board).bottom <= innerHeight &&
+                bounds('#scoring').bottom <= innerHeight,
             iconVisible: bounds('#current-cue .cue-emblem').width > 0,
-            mapAlongside: !map.hidden && map.open && bounds('#game-map .map-board').left >= current.right &&
-                bounds('#game-map .map-board').bottom <= bounds('#seats').top,
         };
     })()`;
     const click = selector => operator.run(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -147,12 +89,21 @@ try {
         await waitFor(() => display.run('location.href === "about:blank"'), 'blank page');
         await display.send('Page.navigate', {url: displayUrl.href});
     };
+    const alignedScoreMarks = `[...document.querySelectorAll('.score-marks:not(:empty)')].every(group => {
+        const icons = [...group.querySelectorAll('span > :is(b, img)')].map(icon => icon.getBoundingClientRect());
+        const size = icons[0].width;
+        return size > 0 && icons.every(icon => Math.abs(icon.width - size) < .1 && Math.abs(icon.height - size) < .1 &&
+            icons.every(other => Math.abs(icon.top - other.top) < .1 || Math.abs(icon.top - other.top) >= size));
+    })`;
+    const hasHero = 'document.querySelector("#seats .hero-unlocked").checkVisibility()';
     const readTotals = `[...document.querySelectorAll('#seats .seat-vp')].map(node => node.textContent)`;
     const readHistory = `[...document.querySelectorAll('#score-history span')].map(node => node.textContent)`;
     const readObjectives = `[...document.querySelectorAll('#public-objectives li')].map(node =>
-        node.textContent.replace(/×$/, ''))`;
+        node.firstElementChild.textContent)`;
     async function revealObjective(name) {
-        await click('#reveal-objective');
+        if (!await operator.run('document.querySelector("#objective-dialog").open')) await click('#reveal-objective');
+        assert.equal(await operator.run(`[...document.querySelector('#objective-catalog').options]
+            .find(option => option.value === ${JSON.stringify(name)})?.label`), name);
         await operator.run(enter('#objective-name', name));
         await click('#objective-form button[type=submit]');
         await waitFor(async () => (await display.run(readObjectives)).some(text => text.includes(name)), 'revealed ' + name);
@@ -163,11 +114,19 @@ try {
         await click('#record-score');
         await click('#save-score');
         await waitFor(async () => (await display.run(readTotals))[0] === '1 VP', 'public objective score');
+        for (const page of [operator, display]) {
+            assert.equal(await page.run(`document.querySelector('#public-objectives img').src ===
+                document.querySelector('#seats .faction-icon').src`), true);
+        }
         await click('#record-score');
-        await click('#save-score');
-        assert.equal(await operator.run('document.querySelector("#score-error").hidden'), false);
+        const options = `[...document.querySelector('#score-option').options].map(option => option.value)`;
+        assert.deepEqual(await operator.run(options), ['Amass Wealth']);
+        await operator.run(choose('#score-faction', 'Federation of Sol'));
+        assert.deepEqual(await operator.run(options), ['Expand Borders', 'Amass Wealth']);
+        await operator.run(choose('#score-faction', (await display.run(readSeats))[0].faction));
         await operator.run(choose('#score-kind', 'Scored and revealed secret'));
-        await operator.run(enter('#score-secret', 'Become a Martyr'));
+        assert.ok(!(await operator.run(options)).includes('Dictate Policy'));
+        await operator.run(choose('#score-option', 'Become a Martyr'));
         await click('#save-score');
         assert.equal(await operator.run('document.querySelector("#score-dialog").open'), true);
         assert.equal((await display.run(readHistory)).length, 1);
@@ -177,12 +136,17 @@ try {
         await waitFor(async () => (await display.run(readTotals))[0] === '2 VP', 'revealed secret scored');
         await click('#record-score');
         await operator.run(choose('#score-kind', 'Other VP'));
+        assert.ok((await operator.run(options)).includes('Imperial — Mecatol Rex'));
+        await operator.run(choose('#score-option', 'Enter another name…'));
         await operator.run(enter('#score-source', 'Custodians token'));
         await operator.run(enter('#score-points', '2'));
         await click('#save-score');
         await waitFor(async () => (await display.run(readTotals))[0] === '4 VP', 'other award');
+        assert.deepEqual(await display.run(`[...document.querySelectorAll('.score-marks span')]
+            .map(mark => [mark.dataset.category, mark.childElementCount])`),
+            [['first', 1], ['secret', 1], ['custodians', 2]]);
         await click('#show-history');
-        await display.run('document.querySelector("#show-history").click()');
+        assert.equal(await display.run('document.querySelector("#show-history").checkVisibility()'), false);
         await click('#score-history button');
         await operator.run(choose('#score-faction', 'Federation of Sol'));
         await operator.run(enter('#score-points', '1'));
@@ -202,7 +166,69 @@ try {
         assert.deepEqual(await display.run(readTotals), ['2 VP', '0 VP', '0 VP', '0 VP']);
         assert.deepEqual(await operator.run(readHistory), entries.slice(1));
         await click('#history-dialog form button');
-        await display.run('document.querySelector("#history-dialog form button").click()');
+        for (const [type, category] of [['Agenda', 'agenda'], ['Relic', 'relic'], ['Custodians token', 'custodians']]) {
+            await click('#record-score');
+            await operator.run(choose('#score-kind', type));
+            const name = {agenda: 'Holy Planet of Ixth', relic: 'Book of Latvinia', custodians: 'Custodians token'}[category];
+            assert.ok(!(await operator.run(options)).includes('Mutiny'));
+            await operator.run(choose('#score-option', name));
+            await click('#save-score');
+            await waitFor(() => display.run(`document.querySelector('.score-marks [data-category="${category}"]') !== null`),
+                type + ' score marker');
+            await click('#show-history');
+            await click('#score-history button');
+            assert.equal(await operator.run('document.querySelector("#score-kind").value'), category);
+            assert.equal(await operator.run('document.querySelector("#score-option").value'), name);
+            await click('#remove-score');
+            await click('#history-dialog form button');
+            await waitFor(async () => (await display.run(readHistory)).length === 2, 'remove ' + type);
+        }
+        const [holder, giver, second] = (await operator.run(readSeats)).map(seat => seat.faction);
+        const supportOptions = `[...document.querySelector('#support-from').options].map(option => option.textContent)`;
+        const supportIcons = `[...document.querySelectorAll('.score-marks [data-category="support"] img')].map(img => img.src)`;
+        const logos = await display.run(`[...document.querySelectorAll('#seats .faction-icon')].map(img => img.src)`);
+        for (const from of [giver, second]) {
+            await click('#record-score');
+            await operator.run(choose('#score-faction', holder));
+            await operator.run(choose('#score-kind', 'Other VP'));
+            await operator.run(choose('#score-option', 'Support for the Throne'));
+            assert.equal(await operator.run('document.querySelector("#score-points").disabled'), true);
+            assert.ok(!(await operator.run(supportOptions)).includes(holder));
+            if (from === second) assert.ok(!(await operator.run(supportOptions)).includes(giver));
+            await click('#save-score');
+            assert.ok(await operator.run('document.querySelector("#score-dialog").open'));
+            await operator.run(choose('#support-from', from));
+            await click('#save-score');
+        }
+        await waitFor(async () => (await display.run(readTotals))[0] === '4 VP', 'two supports');
+        assert.equal(await operator.run(hasHero), false, 'Support VP do not unlock a hero');
+        for (const page of [operator, display]) {
+            assert.deepEqual(await page.run(supportIcons), logos.slice(1, 3));
+            assert.ok(await page.run(alignedScoreMarks), 'Support and objective icons line up');
+        }
+        await click('#show-history');
+        await click('#score-history button');
+        assert.equal(await operator.run('document.querySelector("#support-from").selectedOptions[0].textContent'), second);
+        await click('#save-score');
+        await click('.return-support');
+        await waitFor(async () => (await display.run(readTotals))[0] === '3 VP', 'return only one support');
+        assert.deepEqual(await display.run(supportIcons), [logos[1]]);
+        await click('.return-support');
+        await click('#history-dialog form button');
+        await waitFor(async () => (await display.run(readTotals))[0] === '2 VP', 'return remaining support');
+        assert.deepEqual(await display.run(supportIcons), []);
+        console.log('Support for the Throne icons and individual returns passed');
+        await click('#record-score');
+        await click('#save-score');
+        await waitFor(async () => (await display.run(readTotals))[0] === '3 VP', 'third objective on TV');
+        assert.equal(await display.run(hasHero), false, 'Hero stays on the operator screen');
+        assert.equal(await operator.run(hasHero), true);
+        await click('#show-history');
+        await click('#score-history button');
+        await click('#remove-score');
+        await click('#history-dialog form button');
+        await waitFor(async () => (await display.run(readTotals))[0] === '2 VP', 'third objective corrected on TV');
+        assert.equal(await operator.run(hasHero), false);
         console.log('Public, secret and other VP with synchronized score corrections passed');
     }
 
@@ -226,6 +252,9 @@ try {
             await click('#cast-votes');
         };
         const tally = (...values) => waitFor(async () => isDeepStrictEqual(await display.run(readTally), values), 'tally ' + values);
+        const shouldEnact = expected => operator.run('document.querySelector("#enact-law").checked')
+            .then(actual => assert.equal(actual, expected));
+        assert.equal(await operator.run(`document.querySelector('#agenda-catalog option[value="Mutiny"]')?.label`), 'Mutiny');
         await operator.run(enter('#agenda-name', 'Mutiny'));
         await click('#start-vote');
         await waitForCues(order[0], order[1]);
@@ -249,6 +278,7 @@ try {
         assert.match(await display.run('document.querySelector("#agenda-result").textContent'), /Speaker tie-break/);
         assert.equal(await operator.run('document.querySelector("#agenda-winner").value'), '');
         await operator.run(choose('#agenda-winner', 'Against'));
+        await shouldEnact(false);
         await click('#confirm-outcome');
         await waitFor(() => display.run('document.querySelector("#agenda-result").textContent === "Speaker tie-break confirmed · Against"'),
             'confirmed tie-break');
@@ -262,45 +292,67 @@ try {
         await waitForCues(null, null);
         assert.equal(await operator.run('document.querySelector("#agenda-winner").value'), order[0]);
         await operator.run(choose('#agenda-winner', order[2]));
-        await click('#enact-law');
+        await shouldEnact(true);
         await click('#confirm-outcome');
         await waitFor(async () => await display.run('document.querySelector("#agenda-result").textContent') ===
             'Confirmed · ' + order[2], 'table-confirmed outcome overrides the lead');
+        for (const page of [operator, display]) {
+            assert.equal(await page.run('document.querySelector("#law-summary li").innerText'), 'Minister of War · ' + order[2]);
+        }
         const minister = 'Minister of War · ' + order[2] + ' · Round 1';
-        await display.run('document.querySelector("#show-laws").click()');
+        assert.equal(await display.run('document.querySelector("#show-laws").checkVisibility()'), false);
+        await click('#show-laws');
         assert.deepEqual(await display.run(readLaws), [minister]);
-        await display.run('document.querySelector("#active-laws button").click()');
+        await operator.run('document.querySelector("#active-laws button").click()');
         const opened = '#agenda-history details[open]';
-        assert.match(await display.run(`document.querySelector('${opened}').innerText`), /Enacted · Active law/);
-        assert.equal(await display.run(`document.querySelectorAll('${opened} li').length`), order.length);
-        assert.equal(await display.run(`document.querySelectorAll('${opened} strong').length`), 0,
+        assert.match(await operator.run(`document.querySelector('${opened}').innerText`), /Enacted · Active law/);
+        assert.equal(await operator.run(`document.querySelectorAll('${opened} li').length`), order.length);
+        assert.equal(await operator.run(`document.querySelectorAll('${opened} strong').length`), 0,
             'votes for the unconfirmed leader earn no Agenda Win');
-        await display.run('document.querySelector("#agenda-history details:last-child summary").click()');
-        const mutiny = await display.run('document.querySelector("#agenda-history details:last-child").innerText');
+        await operator.run('document.querySelector("#agenda-history details:last-child summary").click()');
+        const mutiny = await operator.run('document.querySelector("#agenda-history details:last-child").innerText');
         assert.ok(mutiny.includes('Speaker tie-break by ' + order.at(-1)));
         assert.ok(mutiny.includes(order[0] + ' · For · 4'));
         assert.ok(mutiny.includes(order[1] + ' · Abstained'));
         assert.ok(mutiny.includes(order[2] + ' · Against · 4 · Agenda Win'));
-        await operator.run(enter('#agenda-name', 'Research Team: Biotic'));
+        await click('#laws-dialog button');
+        await operator.run(enter('#agenda-name', 'Custom test agenda'));
         await operator.run(choose('#agenda-mode', 'Custom outcomes'));
         await operator.run(enter('#agenda-options', 'Primor\nprimor'));
         await click('#start-vote');
         assert.equal(await operator.run('document.querySelector("#agenda-options").validity.valid'), false);
-        await operator.run(enter('#agenda-options', 'Primor\nHope’s End\nMecatol Rex'));
+        await operator.run(enter('#agenda-name', 'Demilitarized Zone'));
+        assert.equal(await operator.run('document.querySelector("#agenda-mode").disabled'), true);
+        assert.equal(await operator.run('document.querySelector("#agenda-options").disabled'), true);
         await click('#start-vote');
         await waitForCues(order[0], order[1]);
+        const planets = await operator.run(`[...document.querySelector('#ballot-outcome').options].map(option => option.value)`);
+        assert.ok(planets.includes('Primor') && planets.includes('Quann'));
+        assert.ok(!planets.includes("Hope's End") && !planets.includes('Mecatol Rex'));
         await cast('Primor', 3);
         for (let i = 1; i < order.length; i++) await click('#abstain');
-        await tally('Primor 3', 'Hope’s End 0', 'Mecatol Rex 0');
+        await tally('Primor 3');
         await click('#agenda-ballots button');
-        await cast('Hope’s End', 2);
-        await tally('Primor 0', 'Hope’s End 2', 'Mecatol Rex 0');
-        assert.equal(await operator.run('document.querySelector("#agenda-winner").value'), 'Hope’s End');
-        assert.equal(await operator.run('document.querySelector("#enact-law").checked'), false);
+        await cast('Quann', 2);
+        await tally('Quann 2');
+        assert.equal(await operator.run('document.querySelector("#agenda-winner").value'), 'Quann');
+        await shouldEnact(true);
+        await click('#confirm-outcome');
+        const research = 'Demilitarized Zone · Quann · Round 1';
+        await waitFor(async () => isDeepStrictEqual(await display.run(readLaws), [minister, research]), 'two active laws');
+        await operator.run(enter('#agenda-name', 'Fleet Regulations'));
+        await click('#start-vote');
+        await cast('For', 5);
+        for (let i = 1; i < order.length; i++) await click('#abstain');
+        await shouldEnact(true);
+        await operator.run(choose('#agenda-winner', 'Against'));
+        await shouldEnact(false);
+        await operator.run(choose('#agenda-winner', 'For'));
+        await shouldEnact(true);
         await click('#enact-law');
         await click('#confirm-outcome');
-        const research = 'Research Team: Biotic · Hope’s End · Round 1';
-        await waitFor(async () => isDeepStrictEqual(await display.run(readLaws), [minister, research]), 'two active laws');
+        await waitFor(async () => (await display.run(readAgendas)).length === 4, 'manual enactment override');
+        assert.deepEqual(await display.run(readLaws), [minister, research]);
         await operator.run(enter('#agenda-name', 'Judicial Abolishment'));
         await click('#start-vote');
         await waitForCues(order[0], order[1]);
@@ -309,13 +361,13 @@ try {
         await operator.run(choose('#repeal-law', minister));
         await click('#confirm-outcome');
         await waitFor(async () => isDeepStrictEqual(await display.run(readLaws), [research]), 'live repeal on TV');
-        assert.equal(await display.run('document.querySelector("#laws-dialog").open'), true);
+        assert.equal(await display.run('document.querySelectorAll("#law-summary li").length'), 1);
+        assert.equal(await display.run('document.querySelector("#laws-dialog").open'), false);
         const records = await display.run(readAgendas);
-        assert.equal(records.length, 4);
+        assert.equal(records.length, 5);
         assert.match(records[0], /Repealed Minister of War/);
-        assert.match(records[2], /Enacted · Repealed by Judicial Abolishment in round 1/);
+        assert.match(records[3], /Enacted · Repealed by Judicial Abolishment in round 1/);
         assert.deepEqual(await operator.run(readAgendas), records);
-        await display.run('document.querySelector("#laws-dialog button").click()');
         await click('#finish-agenda');
         console.log('Agenda abstention, correction, tie-break, election and Table Ruling passed');
     }
@@ -329,9 +381,10 @@ try {
         await operator.run(choose('#score-faction', 'Arborec'));
         if (agenda) {
             await operator.run(choose('#score-kind', 'Other VP'));
+            await operator.run(choose('#score-option', 'Enter another name…'));
             await operator.run(enter('#score-source', 'Table award'));
         } else {
-            await operator.run(choose('#score-public', 'Amass Wealth · 1 VP'));
+            await operator.run(choose('#score-option', 'Amass Wealth · 1 VP'));
         }
         await click('#save-score');
         await waitFor(async () => (await display.run(readHistory))[0]?.includes('Status · Arborec'), 'Status scoring');
@@ -375,12 +428,150 @@ try {
         if (agenda) {
             await click('#show-laws');
             assert.equal((await operator.run(readLaws)).length, 1);
-            assert.equal((await operator.run(readAgendas)).length, 4);
+            assert.equal((await operator.run(readAgendas)).length, 5);
             await click('#laws-dialog button');
             await testPortableSave('Strategy');
             console.log('Enactment, repeal, agenda history and round-trip restore passed');
         }
+        const balances = Array(8).fill('');
+        if (agenda) {
+            for (const number of [1, 2, 3]) balances[number - 1] = '1 TG';
+            await click('#strategy-picker button');
+            await waitFor(async () => (await display.run(readGoods))[0] === '+1 TG', 'Leadership pays its picker');
+            await click('#undo-strategy-pick');
+        }
+        await waitFor(async () => isDeepStrictEqual(await display.run(readGoods), balances), 'unpicked card balances');
         console.log('Status checklist and ' + (agenda ? 'Agenda' : 'direct Strategy') + ' transition passed');
+    }
+
+    async function testExpedition() {
+        assert.equal(await display.run('document.querySelector("#galactic-event-display").textContent'), 'Galactic Event · Total War');
+        const fracture = 'document.querySelector("#fracture-status").textContent';
+        async function claim(index, faction) {
+            await click('#expedition-claims button:nth-child(' + (index + 1) + ')');
+            await operator.run(choose('#expedition-owner', faction));
+        }
+        await click('#show-expedition');
+        await display.run('document.querySelector("#show-expedition").click()');
+        await claim(0, 'Arborec');
+        await waitFor(() => display.run(fracture + '.includes("A 1 or 10")'), 'first Fracture roll');
+        assert.match(await display.run('document.querySelector("#expedition-claims button").title'), /Spend 5 resources · Arborec/);
+        assert.ok(await operator.run('document.querySelector("#seats .breakthrough").checkVisibility()'));
+        assert.equal(await display.run('document.querySelector("#seats .breakthrough").checkVisibility()'), false);
+        await claim(1, 'Arborec');
+        await claim(2, 'Argent Flight');
+        assert.match(await operator.run(fracture), /Arborec gained a Breakthrough/);
+        await click('#fracture-miss');
+        assert.match(await operator.run(fracture), /Argent Flight gained a Breakthrough/);
+        await click('#fracture-miss');
+        assert.match(await operator.run(fracture), /is out/);
+        await operator.run(choose('#unlock-breakthrough', 'Federation of Sol'));
+        await click('#breakthrough-form button');
+        assert.match(await operator.run(fracture), /Federation of Sol gained a Breakthrough/);
+        await click('#fracture-enters');
+        for (const [offset, faction] of ['Last Bastion', 'The Nomad', 'Federation of Sol'].entries()) {
+            await claim(offset + 3, faction);
+        }
+        const claims = `[...document.querySelectorAll('#expedition-claims button')].map(row => row.title)`;
+        const costs = ['Spend 5 resources', 'Discard 2 action cards', 'Spend 5 influence',
+            'Discard 1 unscored secret objective', 'Exhaust 1 technology specialty planet', 'Spend 3 trade goods'];
+        const expected = ['Arborec', 'Arborec', 'Argent Flight', 'Last Bastion', 'The Nomad', 'Federation of Sol']
+            .map((faction, index) => costs[index] + ' · ' + faction);
+        await waitFor(async () => isDeepStrictEqual(await display.run(claims), expected), 'all six claims on the TV');
+        await waitFor(() => display.run(fracture + ' === "The Fracture is in play."'), 'Fracture remains in play');
+        assert.equal(await operator.run('document.querySelector("#fracture-controls").hidden'), true);
+        await click('#expedition-dialog form[method=dialog] button');
+        await display.run('document.querySelector("#expedition-dialog form[method=dialog] button").click()');
+        console.log('Galactic Event, Expedition Slices, Breakthroughs and Fracture rolls passed');
+    }
+
+    async function testGameResult([winner, speaker, firstVoter, abstainer, tieWinner], operator, display, browserContextId) {
+        const click = selector => operator.run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+        const prompt = 'document.querySelector("#winner-target-status").textContent';
+        assert.equal(await operator.run(prompt), '');
+        await click('#record-score');
+        await operator.run(choose('#score-faction', winner));
+        await operator.run(choose('#score-kind', 'Other VP'));
+        await operator.run(choose('#score-option', 'Enter another name…'));
+        await operator.run(enter('#score-source', 'Final award'));
+        await operator.run(enter('#score-points', '10'));
+        await click('#save-score');
+        assert.equal(await display.run('document.querySelector("#winner-splash").hidden'), true);
+        assert.equal(await operator.run(prompt), '10 VP target reached.');
+        assert.equal(await display.run(prompt), '');
+        await click('#confirm-game-result');
+        await click('#winner-form .cancel-score');
+        assert.equal(await operator.run('document.querySelector("#winner-dialog").open'), false);
+        assert.equal(await display.run('document.querySelector("#winner-splash").hidden'), true);
+        await click('#show-game-history');
+        assert.equal(await operator.run('document.querySelector("#empty-game-history").hidden'), false);
+        await click('#game-history form button');
+        assert.equal(await operator.run(prompt), '10 VP target reached.');
+        await click('#confirm-game-result');
+        await click('#winner-form button[type=submit]');
+        const title = 'document.querySelector("#winner-title")?.textContent';
+        const duration = 'document.querySelector("#winner-time").textContent';
+        await waitFor(() => display.run(title + ' === ' + JSON.stringify(winner + ' wins')), 'confirmed winner on TV');
+        assert.equal(await display.run('document.querySelector("#game").getClientRects().length'), 0,
+            'finished game no longer occupies the Table Display');
+        const portraitLoaded = file => `(() => {
+            const image = document.querySelector('#winner-portrait');
+            return image.currentSrc.endsWith('/' + ${JSON.stringify(file)}) && image.naturalWidth > 0;
+        })()`;
+        await waitFor(() => display.run(portraitLoaded('sheets/Arborec.webp')), 'winner portrait on TV');
+        const time = await display.run(duration);
+        assert.match(time, /^2 rounds · \d{2}:\d{2}:\d{2} play time$/);
+        assert.ok(!time.includes('00:00:00'));
+        await operator.send('Page.reload');
+        await waitFor(() => operator.run(title + ' === ' + JSON.stringify(winner + ' wins')), 'saved Game Result after reload');
+        assert.equal(await operator.run(duration), time);
+        await waitFor(() => operator.run(portraitLoaded('sheets/Arborec.webp')), 'saved winner portrait');
+        await click('#show-game-history');
+        await click('#game-history-list button');
+        await click('#result-stats summary');
+        const stats = await operator.run('[...document.querySelectorAll("#result-faction-stats section")].map(row => row.innerText)');
+        assert.match(stats[0], /Final award · 10 VP/);
+        assert.match(stats[0], /Action turns · 1 · Total ((?!00:00:00)\d{2}:\d{2}:\d{2}) · Average \1/);
+        assert.match(stats.find(row => row.startsWith(speaker + ' · ')), /Rounds as Speaker · 2/);
+        const statsFor = faction => stats.find(row => row.startsWith(faction + ' · '));
+        assert.match(statsFor(firstVoter), /Ballots cast · 5 · Votes cast · 22 · Agenda Wins · 3/);
+        assert.match(statsFor(abstainer), /Ballots cast · 0 · Votes cast · 0 · Agenda Wins · 0/);
+        assert.match(statsFor(tieWinner), /Ballots cast · 1 · Votes cast · 4 · Agenda Wins · 1/);
+
+        await click('#correct-saved-result');
+        await operator.run(choose('#correct-winner', speaker));
+        await operator.run(enter('#correct-vp input[name="vp-0"]', '9'));
+        await operator.run(enter('#correct-vp input[name="vp-1"]', '10'));
+        await click('#correct-result-form button[type=submit]');
+        await waitFor(() => display.run(title + ' === ' + JSON.stringify(speaker + ' wins')), 'corrected result on TV');
+        await waitFor(() => display.run(portraitLoaded('sheets/Sol.webp')), 'corrected winner portrait');
+        await click('#show-game-history');
+        await click('#game-history-list button');
+        const directory = await mkdtemp(join(tmpdir(), 'extracomputer-winner-'));
+        try {
+            await browser.send('Browser.setDownloadBehavior', {browserContextId, behavior: 'allow', downloadPath: directory});
+            await operator.run(`{
+                window.imageText = [];
+                const fill = CanvasRenderingContext2D.prototype.fillText;
+                CanvasRenderingContext2D.prototype.fillText = function (text, ...coordinates) {
+                    window.imageText.push(text);
+                    return fill.call(this, text, ...coordinates);
+                };
+            }`);
+            await click('#download-winner-image');
+            const filename = await waitFor(async () => (await readdir(directory)).find(name => name.endsWith('.png')), 'winner PNG');
+            const png = await readFile(join(directory, filename));
+            assert.equal(png.subarray(1, 4).toString(), 'PNG');
+            assert.deepEqual(await operator.run('window.imageText'), await operator.run(`[
+                ${title}, ${duration},
+                ...[...document.querySelectorAll('#final-standings li')].flatMap(row =>
+                    [row.querySelector('span').textContent, row.querySelector('strong').textContent]),
+            ]`));
+        } finally {
+            await browser.send('Browser.setDownloadBehavior', {browserContextId, behavior: 'default'});
+            await rm(directory, {recursive: true, force: true});
+        }
+        console.log('Winner confirmation, Game History, statistics, correction and PNG download passed');
     }
 
     async function testPortableSave(phase = 'Action') {
@@ -402,10 +593,15 @@ try {
                 laws: ${readLaws}, agendas: ${readAgendas},
                 tally: ${readTally}, steps: ${readStatus}, totals: ${readTotals}, objectives: ${readObjectives}, history: ${readHistory},
                 seats: ${readSeats}, cards: ${readCards}, cues: ${readCues}, turn: ${readTurn},
-                heading: [...document.querySelectorAll('#round, #phase, #target, #clocks time')].map(el => el.textContent),
-                map: [...document.querySelectorAll('#game-map .map-tile')].map(el => el.getAttribute('aria-label')),
+                heading: ['#round', '#phase', '#target', '#turn-clock', '#game-clock'].map(id => document.querySelector(id)).map(el => el.textContent),
+                expedition: [...document.querySelectorAll('#expedition-claims button')].map(row => row.title),
+                fracture: document.querySelector('#fracture-status').textContent,
+                event: document.querySelector('#galactic-event-display').textContent,
+                scorers: [...document.querySelectorAll('#public-objectives img')].map(el => el.alt),
             })`;
             const expected = await display.run(snapshot);
+            const mapTiles = `[...document.querySelectorAll('#game-map .map-tile')].map(el => el.getAttribute('aria-label'))`;
+            const expectedMap = await operator.run(mapTiles);
             await click('#download-save');
             const filename = await waitFor(async () => (await readdir(directory)).find(name => name.endsWith('.json')),
                 'downloaded JSON save');
@@ -438,6 +634,7 @@ try {
                 assert.equal(await page.run('document.querySelector("#clocks-paused").hidden'), false);
             }
 
+            assert.deepEqual(await laptop.run(mapTiles), expectedMap);
             const original = JSON.parse(await readFile(path, 'utf8'));
             const invalid = structuredClone(original);
             if (phase === 'Strategy') invalid.game.agendas[1].ruling.enacted = 'yes';
@@ -464,10 +661,29 @@ try {
             await waitFor(() => laptop.run(restoredPhase), 'restored game persisted');
             assert.deepEqual(await laptop.run(snapshot), expected);
             if (phase === 'Strategy') {
-                await tv.run('document.querySelector("#show-laws").click()');
-                await tv.run('document.querySelector("#agenda-history summary").click()');
-                assert.match(await tv.run('document.querySelector("#agenda-history details[open]").innerText'),
+                await laptop.run('document.querySelector("#show-laws").click()');
+                await laptop.run('document.querySelector("#agenda-history summary").click()');
+                assert.match(await laptop.run('document.querySelector("#agenda-history details[open]").innerText'),
                     /Repealed Minister of War/);
+                await laptop.run('document.querySelector("#laws-dialog button").click()');
+                await testGameResult(factions.slice(0, 5), laptop, tv, fresh.browserContextId);
+                assert.equal(await tv.run('document.querySelector("dialog[open]") === null'), true);
+                await resetGame(laptop, tv);
+                await laptop.run('document.querySelector("#show-game-history").click()');
+                await laptop.run('document.querySelector("#game-history-list button").click()');
+                assert.equal(await laptop.run('document.querySelector("#winner-splash").hidden'), false);
+                await upload(path);
+                await waitFor(() => laptop.run('!document.querySelector("#game").hidden'), 'restore exits Game History');
+                assert.deepEqual(await laptop.run(snapshot), expected);
+                await waitFor(async () => isDeepStrictEqual(await tv.run(readGoods), await display.run(readGoods)),
+                    'trade goods restored on the Table Display');
+                await laptop.run(`{
+                    const buttons = document.querySelectorAll('#strategy-picker button');
+                    for (const number of [1, 4, 5, 6, 7]) buttons[number - 1].click();
+                    document.querySelector('#start-action').click();
+                }`);
+                assert.deepEqual(await laptop.run("JSON.parse(localStorage.getItem('extracomputer.rebuild.game')).strategyTradeGoods"),
+                    [0, 2, 2, 0, 0, 0, 0, 1], 'claimed goods clear and unpicked cards accumulate');
                 assert.deepEqual(laptop.errors, []);
                 assert.deepEqual(tv.errors, []);
                 return;
@@ -497,6 +713,86 @@ try {
             await waitFor(async () => (await tv.run(readCues))[0] === expected.cues[1], 'next turn after restoring save');
             assert.deepEqual(laptop.errors, []);
             assert.deepEqual(tv.errors, []);
+            await laptop.run(`{
+                const key = 'extracomputer.rebuild.game';
+                const game = JSON.parse(localStorage.getItem(key));
+                game.speaker = game.passedSeats[0];
+                game.scores = [1, 1, 1, 2].map((points, index) => ({
+                    seat: game.speaker, kind: 'public', source: 'Objective ' + index, points,
+                }));
+                localStorage.setItem(key, JSON.stringify(game));
+            }`);
+            await waitFor(() => tv.run(`document.querySelectorAll('.display-seat:has(.speaker):has(.seat-passed) .score-marks b').length === 4`),
+                'passed Speaker with three Stage I and one Stage II objectives');
+            for (const [width, height] of tvSizes) {
+                await tv.send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+                assert.ok(await tv.run(`(() => {
+                    const seat = document.querySelector('.display-seat:has(.speaker)');
+                    const passed = seat.querySelector('.seat-passed');
+                    const text = document.createRange();
+                    text.selectNodeContents(passed);
+                    return text.getClientRects().length === 1 &&
+                        passed.getBoundingClientRect().right <= seat.querySelector('.score-marks').getBoundingClientRect().left;
+                })()`), 'Passed fits beside the Speaker and score marks at ' + width);
+            }
+            // Stress the shared display with a full public deck and six scorers per objective.
+            await laptop.run(`{
+                const key = 'extracomputer.rebuild.game';
+                const game = JSON.parse(localStorage.getItem(key));
+                game.objectives = [1, 2].flatMap(points => publicObjectiveCatalog
+                    .filter(card => card.stage === points).slice(0, 5).map(({name}) => ({name, points})));
+                game.scores = game.seats.flatMap((_, seat) => game.objectives.map(({name, points}) =>
+                    ({seat, round: 1, phase: 'Action', kind: 'public', source: name, points})));
+                for (const category of ['agenda', 'relic', 'custodians', 'other']) {
+                    game.scores.push({seat: 0, round: 1, phase: 'Action', kind: 'other', category, source: category, points: 1});
+                }
+                for (const source of ['A', 'B', 'C']) {
+                    game.scores.push({seat: 0, round: 1, phase: 'Action', kind: 'secret', source, points: 1});
+                }
+                localStorage.setItem(key, JSON.stringify(game));
+            }`);
+            await waitFor(() => tv.run('document.querySelectorAll("#public-objectives img").length === 60'), 'ten full objectives');
+            for (const [width, height] of tvSizes) {
+                await tv.send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+                assert.ok((await tv.run(readWideLayout)).fits, 'ten objectives at ' + width);
+                assert.ok(await tv.run(alignedScoreMarks), 'mixed score icons line up at ' + width);
+                assert.ok(await tv.run(`[...document.querySelectorAll('#public-objectives li')].every(li => {
+                    const box = li.getBoundingClientRect();
+                    return [...li.querySelectorAll('img')].every(icon => {
+                        const rect = icon.getBoundingClientRect();
+                        return rect.left >= box.left && rect.right <= box.right && rect.bottom <= box.bottom;
+                    });
+                })`));
+            }
+            const readLawSummary = `[...document.querySelectorAll('#law-summary li')].map(row =>
+                [row.textContent.trim(), row.querySelector('img')?.alt ?? null])`;
+            await laptop.run(`{
+                const key = 'extracomputer.rebuild.game';
+                const game = JSON.parse(localStorage.getItem(key));
+                const record = (name, mode, outcomes) => ({
+                    name, mode, outcomes, round: game.round, speaker: game.speaker,
+                    ballots: game.seats.map((_, index) => index === 0 ? {outcome: outcomes[0], votes: 1} : null),
+                    ruling: {outcome: outcomes[0], tieBreak: false, enacted: true},
+                });
+                const names = [...document.querySelectorAll('#seats .faction-name')].map(row => row.textContent);
+                game.agendas = [record('Fleet Regulations', 'ForAgainst', ['For', 'Against']),
+                    record('Minister of War', 'ElectPlayer', names)];
+                localStorage.setItem(key, JSON.stringify(game));
+                window.dispatchEvent(new StorageEvent('storage', {key, storageArea: localStorage}));
+            }`);
+            const minister = expected.seats[0].faction;
+            const fullSummary = [['Fleet Regulations · For', null], ['Minister of War · ' + minister, null]];
+            assert.deepEqual(await laptop.run(readLawSummary), fullSummary);
+            await waitFor(async () => isDeepStrictEqual(await tv.run(readLawSummary),
+                [['Fleet Regulations', null], ['Minister of War', minister]]), 'TV Action Phase law summary');
+            await laptop.run(`{
+                const key = 'extracomputer.rebuild.game';
+                const game = JSON.parse(localStorage.getItem(key));
+                game.phase = 'Status';
+                localStorage.setItem(key, JSON.stringify(game));
+            }`);
+            await waitFor(async () => isDeepStrictEqual(await tv.run(readLawSummary),
+                [['Fleet Regulations', null], ['Minister of War · ' + minister, null]]), 'TV Status Phase law summary');
             console.log('Portable save, invalid files, fresh browser restore and continued play passed');
         } finally {
             laptop?.close();
@@ -507,7 +803,7 @@ try {
         }
     }
 
-    const resetGame = async () => {
+    const resetGame = async (operator, display) => {
         await operator.send('Page.enable');
         await operator.send('Page.bringToFront');
         const dialog = operator.nextEvent('Page.javascriptDialogOpening');
@@ -568,11 +864,20 @@ try {
             await operator.run(choose('#faction-1', 'Arborec'));
         }
 
-        if (count === 4) {
-            await revealObjective('Expand Borders');
-            await revealObjective('Amass Wealth');
-            assert.deepEqual(await display.run(readObjectives), ['1 VP Expand Borders', '1 VP Amass Wealth']);
-        }
+        await click('#start-game');
+        assert.equal(await operator.run('document.querySelector("#objective-dialog").open'), true);
+        assert.equal(await operator.run('document.querySelector("#objective-stage").disabled'), true);
+        await operator.run(enter('#objective-name', 'Become a Legend'));
+        assert.equal(await operator.run('document.querySelector("#objective-form").checkValidity()'), false);
+        await revealObjective('Expand Borders');
+        assert.equal(await operator.run('document.querySelector("#objective-title").textContent'), 'Reveal Stage I objective 2 of 2');
+        await operator.run(enter('#objective-name', ' expand  borders '));
+        assert.equal(await operator.run('document.querySelector("#objective-form").checkValidity()'), false);
+        await click('#objective-form .cancel-score');
+        await click('#start-game');
+        await revealObjective('Amass Wealth');
+        assert.deepEqual(await display.run(readObjectives), ['1 VP Expand Borders', '1 VP Amass Wealth']);
+        if (count === 5) await operator.run(enter('#galactic-event', 'Total War'));
         assert.match(await display.run('document.querySelector("#game").innerText'), new RegExp(targetVP + ' VP target'));
         await operator.run('document.querySelector("#start-game").click()');
         if (count === 6) await reopenDisplay();
@@ -580,12 +885,15 @@ try {
             await waitFor(() => page.run('document.querySelector("#phase")?.textContent === "Strategy Phase"'), 'Strategy Phase');
             assert.match(await page.run('document.querySelector("#game").innerText'), /Round 1/);
             assert.deepEqual(await page.run(readSeats), expected);
+            assert.equal(await page.run('document.querySelector("#galactic-event-display").hidden'), count !== 5);
             await waitFor(() => page.run(`[...document.querySelectorAll('#seats img')]
                 .every(icon => icon.naturalWidth > 0)`), 'visible faction symbols');
             assert.deepEqual(page.errors, []);
         }
-        assert.ok(await display.run('document.querySelector("#seats").getBoundingClientRect().bottom <= innerHeight'),
-            'all seats fit on a 1080p Table Display');
+        assert.ok(await display.run('document.querySelector("#strategy-board").checkVisibility() && document.querySelector("#seats").hidden'));
+        assert.deepEqual(await display.run(readGoods), Array(8).fill(''));
+        assert.deepEqual(await display.run(`[...document.querySelectorAll('#strategy-board strong')].map(node => node.textContent)`),
+            await operator.run(`[...document.querySelectorAll('#strategy-picker button')].map(node => node.textContent)`));
         console.log('Manual setup and live Table Display passed for ' + count + ' seats');
 
         if (count === 5) {
@@ -602,32 +910,23 @@ try {
             assert.deepEqual(await operator.run(readCues), cues);
             assert.equal(await operator.run('document.querySelector("#initiative-controls").hidden'), true);
             await operator.run(`document.querySelectorAll('#strategy-picker button')[${cards[index] - 1}].click()`);
-            assert.equal(await operator.run('document.querySelector("#politics-speaker").open'), cards[index] === 3);
+            assert.equal(await operator.run('document.querySelector("#politics-speaker").open'), false,
+                'Strategy picks never prompt for Speaker');
             if (cards[index] === 3) {
-                assert.equal(await display.run('document.querySelector("#politics-speaker").open'), false);
-                assert.equal(await operator.run('document.querySelectorAll("#speaker-choices button").length'), count);
-                if (count === 6) {
-                    await click('#politics-speaker form button');
-                    assert.match((await display.run(readSeats))[first].details, /Speaker/);
-                } else {
-                    await click('#speaker-choices button');
-                    await waitFor(async () => (await display.run(readSeats))[0].details.includes('Speaker'),
-                        'Speaker assigned by Politics on the TV');
-                    if (count === 4) {
-                        await click('#strategy-corrections summary');
-                        await click('#undo-strategy-pick');
-                        await waitFor(async () => (await display.run(readSeats))[1].details.includes('Speaker'),
-                            'undo Politics restores the previous Speaker');
-                        await click('#strategy-corrections summary');
-                        await click('#strategy-picker button:nth-child(3)');
-                        await click('#speaker-choices button');
-                    }
+                const speaker = count === 4 ? 1 : first;
+                assert.match((await display.run(readSeats))[speaker].details, /Speaker/);
+                if (count === 4) {
+                    await click('#strategy-corrections summary');
+                    await click('#undo-strategy-pick');
+                    await click('#strategy-corrections summary');
+                    await click('#strategy-picker button:nth-child(3)');
+                    assert.equal(await operator.run('document.querySelector("#politics-speaker").open'), false);
                 }
-                assert.equal(await operator.run('document.querySelector("#politics-speaker").open'), false);
             }
             handSizes[seat]++;
             await waitFor(async () => isDeepStrictEqual((await display.run(readClockwiseCards)).map(hand => hand.length), handSizes),
                 'the assigned card on the TV');
+            assert.equal(await display.run(`document.querySelector('#strategy-board li:nth-child(${cards[index]}) span').textContent`), assignments[seat]);
             if (count === 4 && index === 0) {
                 await operator.run(choose('#phase-speaker', assignments[1]));
                 await waitFor(async () => (await display.run(readSeats))[1].details.includes('Speaker'), 'Speaker change during Strategy');
@@ -642,10 +941,19 @@ try {
                 await operator.run('document.querySelector("#strategy-corrections summary").click()');
             }
             if (count === 6 && index === 2) {
+                await operator.run(`{
+                    const key = 'extracomputer.rebuild.game';
+                    const saved = JSON.parse(localStorage.getItem(key));
+                    saved.speakerBeforePolitics = saved.speaker;
+                    saved.speaker = 0;
+                    localStorage.setItem(key, JSON.stringify(saved));
+                }`);
                 await operator.send('Page.reload');
                 await waitFor(async () => isDeepStrictEqual(await operator.run(readCues),
                     [assignments[order[index + 1]], assignments[order[index + 2]]]), 'picking order restored after a reload');
                 assert.deepEqual((await operator.run(readCards)).map(hand => hand.length), handSizes);
+                assert.match((await operator.run(readSeats))[first].details, /Speaker/,
+                    'loading an old Strategy save restores the Speaker before Politics');
             }
         }
         assert.equal(await operator.run('document.querySelector("#strategy-complete").hidden'), false);
@@ -672,17 +980,20 @@ try {
             await operator.run('document.querySelector("#strategy-corrections summary").click()');
             await operator.run(choose('#strategy-pick-3', '6 Warfare'));
             await waitFor(async () => (await display.run(readSeats)).find(seat =>
-                seat.faction === assignments[1]).details.includes('Speaker'), 'removing Politics restores Speaker');
+                seat.faction === assignments[1]).details.includes('Speaker'), 'removing Politics leaves Speaker in place');
+            await operator.run(choose('#strategy-pick-3', '3 Politics'));
+            assert.equal(await operator.run('document.querySelector("#politics-speaker").open'), false);
+            await operator.run(choose('#strategy-pick-3', '6 Warfare'));
             initiative = [0, 2, 3, 4, 1];
         } else {
             initiative = [4, 1, 3, 0, 2, 5];
             assert.match(await operator.run('document.querySelector("#initiative-order li").textContent'), /Initiative 0/);
         }
         const expectedOrder = initiative.map(seat => assignments[seat]);
-        await waitFor(async () => isDeepStrictEqual((await display.run(readSeats)).map(seat => seat.faction), expectedOrder),
+        await waitFor(async () => isDeepStrictEqual(await display.run(`[...document.querySelectorAll('#strategy-initiative li')].map(node => node.textContent)`), expectedOrder),
             'initiative review on the TV');
         assert.deepEqual(await operator.run(readInitiative), expectedOrder);
-        assert.ok(await display.run('document.querySelector("#seats").getBoundingClientRect().bottom <= innerHeight'),
+        assert.ok(await display.run('document.querySelector("#strategy-board").getBoundingClientRect().bottom <= innerHeight'),
             'the review and assigned cards fit on a 1080p Table Display');
         const reviewedCards = await operator.run(readCards);
         await operator.run('document.querySelector("#start-action").click()');
@@ -702,17 +1013,32 @@ try {
         }
         console.log('Strategy picks, initiative review, and Action start passed for ' + count + ' seats');
 
+        for (const [width, height] of tvSizes) {
+            await displaySize(width, height);
+            assert.ok(await display.run(readEqualSeatSizes), 'equal faction panels in Action for ' + count + ' seats at ' + width);
+        }
+        await displaySize(1920, 1080);
+
         if (count === 6) {
-            for (const [width, height] of [[1920, 1080], [1280, 720]]) {
+            for (const [width, height] of tvSizes) {
                 await displaySize(width, height);
+                if (width === 3840) {
+                    await waitFor(() => display.run(`(() => {
+                        const icon = document.querySelector('#current-cue .cue-emblem');
+                        const size = icon.getBoundingClientRect().width;
+                        return icon.complete && icon.naturalWidth >= 400 && size >= 500 &&
+                            size <= Math.round(icon.naturalWidth * 1.35);
+                    })()`), 'high-resolution active faction emblem at 4K');
+                }
                 assert.deepEqual(await display.run(readWideLayout), {
-                    layout: 'council', fullWidth: true, fits: true, iconVisible: true, mapAlongside: false,
+                    layout: 'council', fullWidth: true, fits: true, iconVisible: true,
                 });
             }
             await displaySize(1920, 1080);
         }
 
         if (count === 5) {
+            await testExpedition();
             await click('#action-corrections summary');
             for (const seat of initiative.slice(1)) await click('#action-passed-' + seat);
             await waitForCues(expectedOrder[0], null);
@@ -725,8 +1051,11 @@ try {
                 [false, true, true, true, true]);
             assert.equal(await display.run(readTurn), 'Turn 1');
             await click('#custodians-removed');
+            await waitFor(() => display.run('document.querySelector("#turn-clock").textContent !== "00:00:00"'),
+                'a timed Action turn');
             await click('#pass-action-turn');
             await finishStatus(true);
+            await testGameResult(assignments, operator, display, browserContextId);
         }
 
         if (count === 4) {
@@ -747,7 +1076,7 @@ try {
                 ['2 Diplomacy · Played', '5 Trade']), 'undo corrected only the most recent card');
             await click('#action-card-5');
 
-            const readClocks = `[...document.querySelectorAll('#clocks time')].map(clock =>
+            const readClocks = `['#turn-clock', '#game-clock'].map(id => document.querySelector(id)).map(clock =>
                 clock.textContent.split(':').reduce((seconds, unit) => seconds * 60 + Number(unit), 0))`;
             const isPaused = 'document.querySelector("#clocks-paused")?.hidden === false';
             assert.equal(await display.run('document.querySelector("#toggle-clocks").hidden'), true);
@@ -778,6 +1107,38 @@ try {
             assert.doesNotMatch((await display.run(readSeats))[1].details, /Passed/);
             await click(pass);
             await waitForCues(sol, argent);
+
+            await click('#action-card-3');
+            assert.equal(await operator.run('document.querySelector("#politics-speaker").open'), true);
+            assert.equal(await display.run('document.querySelector("#politics-speaker").open'), false);
+            await click('#politics-speaker form button');
+            assert.equal(await operator.run('document.querySelector("#action-card-3").getAttribute("aria-pressed")'), 'false');
+            await click('#action-card-3');
+            await click('#speaker-choices button');
+            await waitFor(async () => {
+                const seats = await display.run(readSeats);
+                const cards = await display.run(readCards);
+                return seats[0].details.includes('Speaker') && cards[2].includes('3 Politics · Played');
+            }, 'playing Politics updates Speaker and the played card on the TV');
+            await click(undo);
+            await waitFor(async () => {
+                const seats = await display.run(readSeats);
+                const cards = await display.run(readCards);
+                return seats[2].details.includes('Speaker') && cards[2].includes('3 Politics');
+            }, 'undo restores the Speaker and unplays Politics');
+
+            await click('#action-corrections summary');
+            await click('#action-played-3');
+            assert.equal(await operator.run('document.querySelector("#politics-speaker").open'), true);
+            await click('#politics-speaker form button');
+            assert.equal(await operator.run('document.querySelector("#action-played-3").checked'), false);
+            await click('#action-played-3');
+            await click('#speaker-choices button');
+            assert.equal(await operator.run('document.querySelector("#action-played-3").checked'), true);
+            await click('#action-played-3');
+            assert.match((await operator.run(readSeats))[2].details, /Speaker/, 'unmarking Politics restores Speaker');
+            assert.equal(await operator.run('document.querySelector("#action-played-3").checked'), false);
+            await click('#action-corrections summary');
 
             const beforeReload = await display.run(readClocks);
             const savedHistory = await display.run(readHistory);
@@ -893,7 +1254,15 @@ try {
             await finishStatus(false);
         }
 
-        await resetGame();
+        await resetGame(operator, display);
+        if (count === 5) {
+            await click('#show-game-history');
+            await click('#game-history-list button');
+            assert.match(await operator.run('document.querySelector("#winner-title").textContent'), /Federation of Sol wins/);
+            assert.equal(await display.run('document.querySelector("#winner-splash").hidden'), true);
+            await click('#back-to-game');
+            assert.equal(await operator.run('document.querySelector("#setup").hidden'), false);
+        }
     }
 
     const importLink = async (slug, message) => {
@@ -1061,63 +1430,105 @@ try {
                 (speakerSeat === index ? ' · Speaker' : ''),
         }));
         assert.deepEqual(await display.run(readSeats), previousDisplay);
-        assert.equal(await display.run('document.querySelector("#game-map").hidden'), true);
+        await click('#reveal-objective');
+        for (const name of ['Expand Borders', 'Amass Wealth']) {
+            await operator.run(enter('#objective-name', name));
+            await click('#objective-form button[type=submit]');
+        }
+        assert.equal(await display.run('!document.querySelector("#game-map")'), true);
         await operator.run('document.querySelector("#start-game").click()');
         if (count === 6) await reopenDisplay();
         await waitFor(async () => isDeepStrictEqual(await display.run(readSeats), expected), 'reviewed draft on the Table Display');
         assert.equal(await display.run('document.querySelector("#phase").textContent'), 'Strategy Phase');
         if (count === 6) {
-            assert.equal(await display.run('document.querySelector("#game-map").open'), false);
-            assert.equal((await display.run(readWideLayout)).layout, 'council');
-            await display.run('document.querySelector("#game-map summary").click()');
-            for (const [width, height] of [[1920, 1080], [1280, 720]]) {
+            for (const [width, height] of tvSizes) {
                 await displaySize(width, height);
                 assert.deepEqual(await display.run(readWideLayout), {
-                    layout: 'row', fullWidth: true, fits: true, iconVisible: true, mapAlongside: true,
+                    layout: 'arc', fullWidth: true, fits: true, iconVisible: true,
                 });
             }
-            await display.run('document.querySelector("#game-map summary").click()');
-            assert.deepEqual(await display.run(readWideLayout), {
-                layout: 'council', fullWidth: true, fits: true, iconVisible: true, mapAlongside: false,
-            });
             await displaySize(390, 844);
             assert.ok(await display.run('document.documentElement.scrollWidth <= innerWidth'));
             assert.equal((await display.run(readWideLayout)).layout, 'stacked');
             await displaySize(1920, 1080);
-            assert.equal((await display.run(readWideLayout)).layout, 'council');
+            assert.equal((await display.run(readWideLayout)).layout, 'arc');
         }
-        await display.run(`document.querySelector('#game-map').open = true`);
-        await display.run(`document.querySelector('#game-map .map-tile[aria-label^="Primor, Legendary planet, Tile 65"]').click()`);
-        assert.equal(await display.run('document.querySelector("#game-map .map-system-name").textContent'), 'Primor');
-        assert.deepEqual(await display.run(`[...document.querySelectorAll('#game-map [aria-pressed="true"] .map-value-pair span')]
-            .map(value => value.textContent)`), ['2', '1']);
-        assert.match(await display.run('document.querySelector("#game-map .map-legendary-detail").innerText'), /The Atrament/);
-        assert.equal(await display.run('document.querySelector("#game-map .map-editor").hidden'), true);
+        assert.equal(await display.run('document.querySelector("#game-map")'), null);
+        assert.ok(await operator.run('document.querySelectorAll("#game-map .map-tile").length'));
         if (count === 6) {
             for (let index = 0; index < count; index++) {
                 await operator.run(`document.querySelectorAll('#strategy-picker button')[${index}].click()`);
-                if (index === 2) await click('#politics-speaker form button');
             }
             await click('#start-action');
             await waitFor(() => display.run('document.querySelector("#phase")?.textContent === "Action Phase"'), 'Action with an imported map');
+            const borders = await display.run(`[...document.querySelectorAll('#seats li')].map(row => {
+                const style = getComputedStyle(row);
+                return {
+                    nameVisible: row.querySelector('.player-name').checkVisibility(),
+                    width: parseFloat(style.borderWidth),
+                    color: style.borderColor,
+                };
+            })`);
+            assert.ok(borders.every(border => !border.nameVisible && border.width >= 2));
+            assert.equal(new Set(borders.map(border => border.color)).size, count);
+            await operator.send('Emulation.setDeviceMetricsOverride', {
+                width: 1366, height: 768, deviceScaleFactor: 1, mobile: false,
+            });
+            await operator.run('window.scrollTo(0, 0)');
+            assert.ok(await operator.run(`['#current-cue .cue-emblem', '#next-faction', '#turn-clock', '#end-action-turn']
+                .every(selector => {
+                    const node = document.querySelector(selector);
+                    const box = node.getBoundingClientRect();
+                    return node.checkVisibility() && box.top >= 0 && box.bottom <= innerHeight;
+                })`));
+            assert.deepEqual(await display.run(`[...document.querySelectorAll('#seats .seat-rank')]
+                .filter(node => node.checkVisibility()).map(node => node.textContent)`), ['1', '2', '3', '4', '5', '6']);
+            await click('#game-menu summary');
+            assert.equal(await operator.run('document.querySelector("#download-save").checkVisibility()'), true);
+            await operator.send('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape'});
+            assert.equal(await operator.run('document.querySelector("#game-menu").open'), false);
             await revealObjective('Become a Legend');
+            await click('#public-objectives li:last-child details summary');
+            const confirmation = operator.nextEvent('Page.javascriptDialogOpening');
+            const remove = click('#public-objectives li:last-child details button');
+            assert.match((await confirmation).message, /Become a Legend/);
+            await operator.send('Page.handleJavaScriptDialog', {accept: false});
+            await remove;
+            assert.deepEqual(await operator.run(readObjectives), ['1 VP Expand Borders', '1 VP Amass Wealth', '2 VP Become a Legend']);
             await click('#record-score');
+            await operator.run(choose('#score-option', 'Become a Legend · 2 VP'));
             await click('#save-score');
             await waitFor(async () => (await display.run(readTotals))[0] === '2 VP', 'Stage II VP before export');
+            await click('#record-score');
+            await operator.run(choose('#score-kind', 'Scored and revealed secret'));
+            await operator.run(choose('#score-option', 'Become a Martyr'));
+            await click('#score-revealed');
+            await click('#save-score');
+            await waitFor(async () => (await display.run(readTotals))[0] === '3 VP', 'Stage II and a secret');
+            assert.equal(await operator.run(hasHero), false, 'Stage II counts as one objective');
+            await click('#show-history');
+            await click('#score-history button');
+            await click('#remove-score');
+            await click('#history-dialog form button');
             await click('#action-card-1');
             await click('#pass-action-turn');
             await waitFor(async () => (await display.run(readSeats)).some(seat => seat.details.includes('Passed')),
-                'a pass on the widescreen display with a map');
-            await displaySize(1280, 720);
-            assert.deepEqual(await display.run(readWideLayout), {
-                layout: 'row', fullWidth: true, fits: true, iconVisible: true, mapAlongside: true,
-            });
-            assert.equal(await display.run('document.querySelector("#game-map .map-system-name").textContent'), 'Primor');
+                'a pass on the widescreen display after draft import');
+            for (const [width, height] of tvSizes) {
+                await displaySize(width, height);
+                assert.deepEqual(await display.run(readWideLayout), {
+                    layout: 'council', fullWidth: true, fits: true, iconVisible: true,
+                });
+            }
             await testPortableSave();
             for (let i = 1; i < count; i++) await click('#pass-action-turn');
             await waitForPhase('Status');
-            await waitFor(async () => (await display.run(readStatus))[0]?.current, 'Status scoring with the map open');
-            assert.ok(await display.run('document.querySelector("#status-guide").getBoundingClientRect().bottom <= innerHeight'));
+            await waitFor(async () => (await display.run(readStatus))[0]?.current, 'Status scoring after draft import');
+            for (const [width, height] of tvSizes) {
+                await displaySize(width, height);
+                assert.ok(await display.run('document.querySelector("#status-guide").getBoundingClientRect().bottom <= innerHeight'));
+                assert.ok((await display.run(readWideLayout)).fits);
+            }
             await click('#custodians-removed');
             await waitFor(() => display.run('document.querySelector("#status-next").textContent.includes("Agenda")'),
                 'Custodians removal recorded during Status');
@@ -1125,7 +1536,7 @@ try {
         }
         assert.deepEqual(operator.errors, []);
         assert.deepEqual(display.errors, []);
-        await resetGame();
+        await resetGame(operator, display);
         console.log('Reviewed TIdraft import passed for ' + count + ' seats');
     }
 } finally {

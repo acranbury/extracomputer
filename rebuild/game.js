@@ -13,6 +13,7 @@
     const speaker = byId('speaker');
     const pok = byId('prophecy-of-kings');
     const te = byId('thunders-edge');
+    const eventInput = byId('galactic-event');
     const seatControls = byId('seat-controls');
     const gameView = byId('game');
     let reviewingDraft = false;
@@ -22,7 +23,15 @@
         if (index >= DS_FACTION && index !== DRAHN_FACTION) return [];
         const expansion = index >= TE_FACTION ? 'thundersEdge'
             : index >= POK_FACTION ? 'prophecyOfKings' : null;
-        return [[entry[FACTION_SHORTNAME], {name: entry[FACTION_NAME_EN], icon: entry[FACTION_ICON], expansion}]];
+        const icon = entry[FACTION_ICON];
+        // Keleres and Drahn already use the largest matching artwork available.
+        const emblem = /\/(keleres|drahn)\.png$/.test(icon) ? icon : icon.replace(IMG_FOLDER, 'rebuild/emblems/');
+        const shortName = entry[FACTION_SHORTNAME];
+        const sheetName = shortName === 'Ral Nel' ? 'Ralnel' : shortName;
+        const jpeg = index >= POK_FACTION && index < DS_FACTION && shortName !== 'Keleres';
+        const portrait = index === DRAHN_FACTION ? IMG_FOLDER + 'h_Drahn.png'
+            : 'rebuild/sheets/' + sheetName + (jpeg ? '.jpeg' : '.webp');
+        return [[shortName, {name: entry[FACTION_NAME_EN], icon, emblem, portrait, expansion}]];
     }));
     // Local files already work offline. On secure web origins keep the app
     // and faction art available even if the host is unreachable next sitting.
@@ -32,18 +41,24 @@
         const assets = [...document.querySelectorAll('script[src], link[rel="stylesheet"]')]
             .map(node => node.src || node.href)
             .filter(url => new URL(url).origin === location.origin);
-        const images = ['ti4/img/icon.png', 'ti4/img/bluespace.jpg', ...Array.from(factions.values(), f => f.icon)];
-        const missing = await Promise.all(images.map(async url => await cache.match(url) ? null : url));
+        const images = ['ti4/img/icon.png', 'ti4/img/bluespace.jpg', 'ti4/img/speaker.png', 'ti4/img/tg.png', 'ti4/img/custodians.png',
+            ...new Set([...factions.values()].flatMap(f => [f.icon, f.emblem, f.portrait]))];
+        const fonts = ['Aldrich', 'Audiowide'].map(name => 'rebuild/fonts/' + name + '-Regular.ttf');
+        const missing = await Promise.all([...images, ...fonts].map(async url => await cache.match(url) ? null : url));
         await cache.addAll(['rebuild.html', ...assets, ...missing.filter(Boolean)]);
     }
 
     const colors = new Map(playerColorList.map(color => [
         color, color === 'hotpink' ? 'Pink' : color[0].toUpperCase() + color.slice(1),
     ]));
+    // Keep the saved color names, but give dark pieces enough contrast on the table surface.
+    const seatColors = {
+        black: '#757982', blue: '#507aff', green: '#37b65b', purple: '#b05ad9',
+        red: '#ff5050', yellow: '#ffef42', orange: '#ff972e', hotpink: '#ff61b6',
+    };
     const previewMap = createDraftMap(byId('preview-map'), factions, true);
     const gameMapPanel = byId('game-map');
-    const gameMap = createDraftMap(gameMapPanel, factions);
-    const wideDisplay = tableDisplay ? matchMedia('(min-width: 70rem) and (min-aspect-ratio: 3/2)') : null;
+    const gameMap = tableDisplay ? null : createDraftMap(gameMapPanel, factions);
     // Rank the closest colors in the player palette to each faction symbol.
     const factionColors = {
         Arborec: ['green', 'black'],
@@ -145,12 +160,21 @@
         return state.phase === 'Setup' && Boolean(state.map);
     }
 
+    // Older Strategy saves may already have applied the Politics Speaker change.
+    function restoreStrategySpeaker(state) {
+        if (state.phase === 'Strategy' && state.speakerBeforePolitics !== undefined) {
+            state.speaker = state.speakerBeforePolitics;
+            delete state.speakerBeforePolitics;
+        }
+        return state;
+    }
+
     function readGame() {
         try {
             const saved = localStorage.getItem(storageKey);
             const state = saved === null ? newGame() : JSON.parse(saved);
             // A restored draft stays private until the operator starts the game.
-            return tableDisplay && isDraftReview(state) ? newGame() : state;
+            return tableDisplay && isDraftReview(state) ? newGame() : restoreStrategySpeaker(state);
         } catch {
             showError('The shared game could not be loaded.');
             return newGame();
@@ -159,13 +183,22 @@
 
     let game = readGame();
     reviewingDraft = isDraftReview(game);
-    const clocks = createClocks({tableDisplay, getGame: () => game, publish, storageKey, showError});
+    const clocks = createClocks({tableDisplay, getGame: () => game, publish, storageKey, showError,
+        isFinished: () => Boolean(results.current())});
     const strategyPhase = createStrategyPhase({factions, tableDisplay, getGame: () => game, publish, clocks});
-    const actionPhase = createActionPhase({strategy: strategyPhase, tableDisplay, getGame: () => game, publish, clocks});
-    const agendaPhase = createAgendaPhase({tableDisplay, getGame: () => game, publish, clocks, seatName: strategyPhase.seatName});
+    const actionPhase = createActionPhase({factions, strategy: strategyPhase, tableDisplay, getGame: () => game, publish, clocks,
+        pendingSecondaries: () => room?.pendingSecondaries() ?? []});
+    const agendaPhase = createAgendaPhase({tableDisplay, factions, getGame: () => game, publish, clocks, seatName: strategyPhase.seatName});
     const statusPhase = createStatusPhase({tableDisplay, getGame: () => game, publish, clocks});
-    const scoring = createScoring({tableDisplay, getGame: () => game, seatName: strategyPhase.seatName,
+    const scoring = createScoring({tableDisplay, factions, getGame: () => game, seatName: strategyPhase.seatName,
         publish: () => reviewingDraft ? scoring.render() : publish()});
+    const expedition = createExpedition({tableDisplay, factions, getGame: () => game, publish, seatName: strategyPhase.seatName});
+    const results = createResults({tableDisplay, factions, seatName: strategyPhase.seatName,
+        getGame: () => game, storeGame, snapshot: clocks.snapshot, refresh: renderGame, showError});
+    const room = tableDisplay ? null : window.createPlayerRoom?.({
+        getGame: () => game, factions, strategy: strategyPhase, action: actionPhase, agenda: agendaPhase,
+        expedition, scoring,
+    });
     let displayedMap;
 
     function storeGame(state) {
@@ -269,10 +302,22 @@
 
     function renderGame() {
         const settingUp = game.phase === 'Setup';
-        setup.hidden = tableDisplay || !settingUp;
+        const currentResult = results.current();
+        room?.update(settingUp || Boolean(currentResult));
+        const result = results.viewing();
+        const showingResult = Boolean(result);
+        setup.hidden = tableDisplay || !settingUp || showingResult;
         draftImport.hidden = setup.hidden;
-        gameView.hidden = !tableDisplay && settingUp;
-        byId('new-game').hidden = tableDisplay || settingUp;
+        gameView.hidden = showingResult || (!tableDisplay && settingUp);
+        byId('new-game').hidden = tableDisplay || settingUp || (showingResult && result !== currentResult);
+        byId('download-save').disabled = Boolean(currentResult);
+        if (showingResult) {
+            if (tableDisplay) {
+                for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+            }
+            results.render();
+            return;
+        }
         const voters = game.agenda ? votingOrder(game).slice(game.agenda.ballots.length) : [];
         strategyPhase.render(game, voters);
         agendaPhase.render(game);
@@ -280,6 +325,8 @@
         statusPhase.render(game);
         clocks.render();
         const totals = scoring.render();
+        results.render(totals);
+        const breakthroughs = expedition.render(game);
         if (gameView.hidden) return;
 
         byId('round').textContent = 'Round ' + game.round;
@@ -302,28 +349,35 @@
             }
             item.querySelector('.faction-name').textContent = faction?.name ?? 'Faction unassigned';
             item.querySelector('.seat-vp').textContent = totals[index] + ' VP';
+            const scores = (game.scores ?? []).filter(score => score.seat === index);
+            const objectives = scores.filter(score => score.kind === 'public' || score.kind === 'secret');
+            item.querySelector('.hero-unlocked').hidden = tableDisplay || !game.expansions.prophecyOfKings || objectives.length < 3;
+            renderScoreMarks(item.querySelector('.score-marks'), scores, tableDisplay, game.seats, factions);
             const order = item.querySelector('.seat-rank');
             order.hidden = !showingInitiative;
+            order.setAttribute('aria-label', 'Initiative position ' + (rank + 1));
             order.textContent = rank + 1;
             const details = item.querySelector('.seat-details');
-            details.textContent = [
-                settingUp ? 'Seat ' + (index + 1) : null,
-                seat.name?.trim(),
-                colors.get(seat.color),
-            ].filter(Boolean).join(' · ');
-            if (seat.color) item.style.setProperty('--seat-color', seat.color);
-            if (game.speaker === index) {
-                const marker = document.createElement('strong');
-                marker.className = 'speaker';
-                marker.textContent = 'Speaker';
-                details.append(' · ', marker);
+            if (settingUp) details.textContent = 'Seat ' + (index + 1);
+            function addDetail(className, text, tag = 'span') {
+                if (!text) return;
+                const detail = document.createElement(tag);
+                detail.className = className;
+                detail.textContent = text;
+                if (details.textContent) {
+                    const separator = document.createElement('span');
+                    separator.className = 'seat-separator';
+                    separator.textContent = ' · ';
+                    details.append(separator);
+                }
+                details.append(detail);
             }
-            if (game.passedSeats?.includes(index)) {
-                const marker = document.createElement('strong');
-                marker.className = 'seat-passed';
-                marker.textContent = 'Passed';
-                details.append(' · ', marker);
-            }
+            addDetail('player-name', seat.name?.trim());
+            addDetail('seat-color', colors.get(seat.color));
+            if (seat.color) item.style.setProperty('--seat-color', seatColors[seat.color]);
+            if (game.speaker === index) addDetail('speaker', 'Speaker', 'strong');
+            if (game.passedSeats?.includes(index)) addDetail('seat-passed', 'Passed', 'strong');
+            if (breakthroughs.includes(index)) addDetail('breakthrough', 'Breakthrough', 'strong');
             strategyPhase.renderSeatCards(item.querySelector('.seat-cards'), game, index);
             return item;
         });
@@ -334,10 +388,11 @@
         }
         seatList.setAttribute('aria-label', showingInitiative ? 'Action initiative order' : 'Seats in clockwise order');
         seatList.replaceChildren(...seats);
-        const mapLayout = game.map ? JSON.stringify([game.map, game.seats]) : '';
-        if (mapLayout !== displayedMap) {
+        const mapLayout = gameMap && game.map ? JSON.stringify([game.map, game.seats]) : '';
+        if (gameMap && mapLayout !== displayedMap) {
             displayedMap = mapLayout;
             gameMap.render(game.map, game.seats);
+            byId('open-game-map').hidden = gameMapPanel.hidden;
         }
     }
 
@@ -346,6 +401,9 @@
         vpTarget.value = game.vpTarget;
         pok.checked = game.expansions.prophecyOfKings;
         te.checked = game.expansions.thundersEdge;
+        eventInput.value = game.galacticEvent ?? '';
+        eventInput.parentElement.hidden = !te.checked;
+        eventInput.disabled = !te.checked;
         count.disabled = reviewingDraft;
         byId('setup-heading').textContent = reviewingDraft ? 'Review Draft Result' : 'Game setup';
         byId('discard-draft').hidden = !reviewingDraft;
@@ -361,21 +419,43 @@
         byId('draft-status').textContent = '';
     }
 
+    byId('current-label').after(byId('turn-time'));
     if (tableDisplay) {
         document.body.classList.add('table-display');
+        const gameInfo = document.createElement('div');
+        gameInfo.className = 'game-info';
+        byId('target').before(gameInfo);
+        gameInfo.append(byId('clocks'), byId('target'));
         document.title = 'Table Display | Extracomputer';
         byId('phase').setAttribute('aria-live', 'polite');
-        const mapInspector = gameMapPanel.querySelector('.map-inspector');
-        mapInspector.tabIndex = 0;
-        mapInspector.setAttribute('role', 'region');
-        mapInspector.setAttribute('aria-label', 'Selected map system');
-        document.body.classList.toggle('wide-display', wideDisplay.matches);
-        wideDisplay.addEventListener('change', event => {
-            document.body.classList.toggle('wide-display', event.matches);
-        });
+        gameMapPanel.remove();
     } else {
         byId('operator-header').hidden = false;
         renderOperator();
+
+        const menu = byId('game-menu');
+        const menuSummary = menu.querySelector('summary');
+        function closeGameMenu(restoreFocus) {
+            if (!menu.open) return;
+            menu.open = false;
+            if (restoreFocus) menuSummary.focus();
+        }
+        document.addEventListener('click', event => {
+            if (!menu.contains(event.target)) closeGameMenu(false);
+        });
+        document.addEventListener('focusin', event => {
+            if (!menu.contains(event.target)) closeGameMenu(false);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && menu.open) closeGameMenu(true);
+        });
+        menu.querySelector('.save-controls').addEventListener('click', event => {
+            if (event.target.closest('button')) closeGameMenu(true);
+        }, {capture: true});
+        byId('open-game-map').addEventListener('click', () => {
+            gameMapPanel.open = true;
+            gameMapPanel.querySelector('summary').focus();
+        });
 
         const saveFile = byId('save-file');
         const restore = byId('restore-save');
@@ -393,7 +473,7 @@
             saveStatus.hidden = true;
             let saved;
             try {
-                saved = await portableSave.read(file, factions, colors);
+                saved = restoreStrategySpeaker(await portableSave.read(file, factions, colors));
             } catch (error) {
                 saveStatus.textContent = error.message + ' Your current game is unchanged.';
                 saveStatus.hidden = false;
@@ -411,7 +491,9 @@
             cancelImport();
             draftLink.value = '';
             reviewingDraft = isDraftReview(saved);
+            room?.stop();
             game = saved;
+            results.clearSelection();
             renderOperator();
             renderGame();
             saveStatus.textContent = 'Restored ' + description + (saved.clock ? '. Clocks paused.' : '.');
@@ -477,9 +559,23 @@
             game.vpTarget = vpTarget.validity.valid ? vpTarget.valueAsNumber : null;
             publish();
         });
+        eventInput.addEventListener('input', () => {
+            const event = eventInput.value.trim();
+            if (event) game.galacticEvent = event;
+            else delete game.galacticEvent;
+            publish();
+        });
         for (const [input, expansion] of [[pok, 'prophecyOfKings'], [te, 'thundersEdge']]) {
             input.addEventListener('change', () => {
                 game.expansions[expansion] = input.checked;
+                if (input === te) {
+                    eventInput.parentElement.hidden = !te.checked;
+                    eventInput.disabled = !te.checked;
+                    if (!te.checked) {
+                        delete game.galacticEvent;
+                        eventInput.value = '';
+                    }
+                }
                 if (!input.checked) {
                     for (const seat of game.seats) {
                         if (factions.get(seat.faction)?.expansion === expansion) seat.faction = '';
@@ -491,6 +587,7 @@
         }
         setup.addEventListener('submit', event => {
             event.preventDefault();
+            if (scoring.promptForStartingObjective()) return;
             cancelImport();
             reviewingDraft = false;
             game.phase = 'Strategy';

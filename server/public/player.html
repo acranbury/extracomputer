@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Extracomputer · Player</title>
+    <link rel="manifest" href="player.webmanifest">
+    <link rel="apple-touch-icon" href="ti4/img/icon.png">
+    <link rel="stylesheet" href="ti4/tistyle.css">
+    <link rel="stylesheet" href="rebuild/style.css">
+    <style>
+        .rebuild main { max-width: 30rem; overflow-wrap: anywhere }
+        #controls, #controls form { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr) }
+        #controls select { max-width: 100%; width: 100% }
+        #controls button, #alerts { min-height: 3rem; font-size: 1rem; height: auto }
+        #controls button { display: flex; align-items: center; justify-content: center; gap: .65rem }
+        #controls img { width: 2rem; height: 2rem; object-fit: contain }
+        #controls :is(p,h2) { margin: .35rem 0 }
+        #secondaries section > div { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem }
+        #secondaries button[aria-pressed=true] { background: #ffe6a8; color: #091326 }
+        #alerts { margin-top: 1rem }
+        #feedback { color: #ffe6a8 }
+    </style>
+    <script defer src="player.js"></script>
+</head>
+<body class="rebuild">
+    <header class="clNavBar rebuild-header"><h1>Extracomputer</h1></header>
+    <main>
+        <p id="status" role="status">Connecting…</p>
+        <div id="controls"></div>
+        <p id="feedback" role="alert"></p>
+        <button id="alerts" hidden>Enable turn alerts</button>
+        <form id="join" hidden>
+            <label>Paste the player link <input required type="url"></label>
+            <button>Join game</button>
+        </form>
+    </main>
+</body>
+</html>
