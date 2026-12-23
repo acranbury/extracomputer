@@ -1,3 +1,4 @@
+import {installArchive} from './archive.js';
 import express from 'express';
 import {randomBytes} from 'node:crypto';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
@@ -46,8 +47,11 @@ async function notify(room) {
 }
 
 const app = express();
-const page = readFileSync('public/rebuild.html', 'utf8').replace('</head>',
-    '<script src="room.js"></script></head>');
+const template = readFileSync('public/rebuild.html', 'utf8');
+const archive = installArchive(app, {template, operatorKey: OPERATOR_KEY,
+    database: process.env.ARCHIVE_DB ?? '/data/games.sqlite'});
+const page = template.replace('</head>',
+    '<script src="room.js"></script><script src="archive-client.js"></script></head>');
 app.get('/', (_, res) => res.redirect('/rebuild.html'));
 app.get('/rebuild.html', (_, res) => res.send(page));
 app.use(express.static('public'));
@@ -156,7 +160,7 @@ sockets.on('connection', (ws, req) => {
                     room.host = ws;
                     room.view = null;
                     const link = req.headers.origin + '/player.html#' + room.id;
-                    send(ws, {resume: room.resume, link});
+                    send(ws, {resume: room.resume, link, archiveSession: archive.signIn()});
                     QRCode.toDataURL(link, {width: 256}).then(qr => send(ws, {qr})).catch(() => {});
                 } else if (current && msg.join === current.id && /^[a-f0-9]{48}$/.test(msg.identity)
                     && typeof msg.identity === 'string' && current.players.size < 48) {

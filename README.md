@@ -9,6 +9,8 @@ https://saturnnitrik.github.io/extracomputer/extracomputer
 
 [Run the rebuild with Docker Compose](docs/self-hosting.md) to let players scan a QR code, claim a seat, pick and play strategy cards, follow or decline secondaries, take turns, claim expedition slices, score VP and vote from their phones. Optional Web Push alerts cover Action and Agenda. The operator laptop keeps the save and must stay open for player input.
 
+The [self-hosted Game Archive](docs/self-hosting.md#game-archive) keeps completed games in SQLite. Use **Share recap** or **QR code** after victory to give the table a read-only link. Open **Game → Game Archive** to find past games or export the archive.
+
 ## Rebuild preview
 
 Open [rebuild.html](rebuild.html) in Chromium. Set up manually or paste a completed TIdraft link and select **Import draft**. The preview keeps drafted colors and suggests faction colors for the remaining seats. Review the seats and map and make any corrections. The Draft Result appears on the Table Display when you select **Start game**.

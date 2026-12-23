@@ -88,6 +88,7 @@ function createPlayerRoom({getGame, factions, strategy, action, agenda, scoring,
         ws.onmessage = event => {
             if (socket !== ws) return;
             const msg = JSON.parse(event.data);
+            if (msg.archiveSession) window.archiveSignIn?.(msg.archiveSession);
             if (msg.resume) {
                 sessionStorage.setItem(session, msg.resume);
                 find('section').hidden = false;
