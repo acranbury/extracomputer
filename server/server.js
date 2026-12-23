@@ -100,7 +100,7 @@ function broadcast(room) {
     const taken = [...room.claims.keys()];
     const summary = room.host && room.view ? secondarySummary(room, taken) : [];
     const pending = room.secondaries?.map(({card, replies}) => ({
-        card, seats: taken.filter(seat => seat !== room.view?.active && !replies.has(seat)),
+        card, replies: [...replies], seats: taken.filter(seat => seat !== room.view?.active && !replies.has(seat)),
     }));
     send(room.host, {taken, secondaries: summary, pending, revision: room.view?.revision});
     for (const ws of room.players) {

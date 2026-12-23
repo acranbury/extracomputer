@@ -49,7 +49,11 @@ The browser saves the game automatically. Closing or reloading the operator tab 
 
 Use **Game** → **Download save** on the operator page to back up an unfinished game as a JSON file. Play can continue while you make the copy. On another laptop, open the rebuild and choose **Game** → **Restore save**. Check the round and phase before replacing an existing game. The restored clocks stay paused until you select **Resume**. The original Extracomputer and the rebuild use different save formats.
 
-When a faction reaches the VP target, select **Confirm winner** and record the table’s decision. The Table Display shows final standings and play time. Select **Download winner image** from the splash or reopen the result from **Game** → **Game History** to download it later. The operator can correct the winner and final VP from the saved result. Game statistics count completed Action turns, the Speaker recorded at the end of each round or game, and non-abstaining ballots. Older saves have timing and Speaker records from the point this tracking began.
+When a faction reaches the VP target, select **Confirm winner** and record the table’s decision. The Table Display opens the game recap on the winner and final standings. Use the arrows, Left and Right keys, Page Up and Page Down, or the page menu on either screen. The laptop and TV stay on the same page for the current result. Browsing older results on the laptop leaves the TV alone.
+
+The recap charts scores, strategy picks, card plays, Action turns, phase times, secondary decisions, votes and expedition progress. It ends with any [Galactic Awards](docs/game-recap.md) the table earned. Pages depend on the records available. Older games keep their existing statistics.
+
+Select **Download winner image** from the splash or reopen the result from **Game** → **Game History** to download it later. The operator can correct the winner and final VP from the saved result. Game statistics count completed Action turns, the Speaker recorded at the end of each round or game, and non-abstaining ballots. Older saves have timing and Speaker records from the point this tracking began.
 
 For offline play, open the local `rebuild.html` file or load the operator page over localhost or HTTPS before going offline. Plain HTTP on a network address needs the local server to be reachable for reloads. Each address has its own saved game. Importing a new TIdraft link needs a connection.
 

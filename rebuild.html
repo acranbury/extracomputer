@@ -6,26 +6,28 @@
     <title>Extracomputer</title>
     <link rel="icon" href="ti4/img/icon.png">
     <link rel="stylesheet" href="ti4/tistyle.css">
-    <link rel="stylesheet" href="rebuild/style.css?v=starting-objectives">
+    <link rel="stylesheet" href="rebuild/style.css?v=archive">
     <script defer src="ti4/ti4.js"></script>
     <script defer src="ti4/map-planets.js"></script>
     <script defer src="rebuild/tidraft.js"></script>
     <script defer src="rebuild/map-systems.js"></script>
     <script defer src="rebuild/map.js"></script>
-    <script defer src="rebuild/clocks.js"></script>
-    <script defer src="rebuild/strategy.js?v=politics-play"></script>
-    <script defer src="rebuild/action.js?v=politics-play"></script>
+    <script defer src="rebuild/recap.js"></script>
+    <script defer src="rebuild/recap-view.js"></script>
+    <script defer src="rebuild/clocks.js?v=recap"></script>
+    <script defer src="rebuild/strategy.js?v=recap"></script>
+    <script defer src="rebuild/action.js?v=recap"></script>
     <script defer src="ti4/public-objectives.js"></script>
-    <script defer src="rebuild/scoring.js?v=starting-objectives"></script>
+    <script defer src="rebuild/scoring.js?v=recap"></script>
     <script defer src="ti4/scoring-data.js"></script>
     <script defer src="ti4/agenda-data.js"></script>
     <script defer src="rebuild/laws.js"></script>
     <script defer src="rebuild/agenda.js?v=laws"></script>
     <script defer src="rebuild/status.js?v=politics-play"></script>
-    <script defer src="rebuild/expedition.js"></script>
-    <script defer src="rebuild/results.js?v=sheets"></script>
-    <script defer src="rebuild/save.js?v=politics-play"></script>
-    <script defer src="rebuild/game.js?v=starting-objectives"></script>
+    <script defer src="rebuild/expedition.js?v=recap"></script>
+    <script defer src="rebuild/results.js?v=archive"></script>
+    <script defer src="rebuild/save.js?v=recap"></script>
+    <script defer src="rebuild/game.js?v=archive"></script>
 </head>
 <body class="rebuild">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -261,7 +263,12 @@
                 <div class="map-content"></div>
             </details>
         </section>
-        <section id="winner-splash" aria-labelledby="winner-title" hidden>
+        <section id="winner-splash" aria-label="Game recap" hidden>
+            <nav id="recap-nav" aria-label="Game recap">
+                <button type="button" id="recap-prev" aria-label="Previous page">‹</button>
+                <div id="recap-pages"></div>
+                <button type="button" id="recap-next" aria-label="Next page">›</button>
+            </nav>
             <div class="winner-summary">
                 <div class="winner-frame"><img id="winner-portrait" alt=""></div>
                 <div>
@@ -270,8 +277,14 @@
                     <ol id="final-standings" aria-label="Final standings"></ol>
                 </div>
             </div>
+            <section id="recap-chart" aria-labelledby="recap-title" hidden>
+                <h2 id="recap-title" aria-live="polite"></h2>
+                <p id="recap-caption"></p>
+                <div id="recap-plot"></div>
+            </section>
             <div class="score-tools">
                 <button id="download-winner-image" type="button">Download winner image</button>
+                <button id="download-result" type="button">Download result</button>
                 <button id="correct-saved-result" type="button">Correct result</button>
                 <button id="back-to-game" type="button">Back to current game</button>
             </div>

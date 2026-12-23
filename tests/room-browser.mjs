@@ -62,12 +62,13 @@ try {
     await click(phone, '#expedition button');
     await wait(phone, '!document.querySelector("#expedition select").textContent.includes("Spend 5 influence")');
     assert.deepEqual(await host.run(state + '.expedition'), {
-        claims: [null, null, 0, null, null, null], unlocked: [0], pendingRolls: [0], fracture: false,
+        claimOrder: [2], claims: [null, null, 0, null, null, null], unlocked: [0], pendingRolls: [0], fracture: false,
     });
     await phone.run(choose('#score select', 'Custodians token · 1 VP'));
     await click(phone, '#score button');
     await wait(phone, '!' + options + '.includes("Custodians token")');
-    assert.deepEqual(await host.run(state + '.scores[0]'), {
+    assert.ok(await host.run('Number.isSafeInteger(' + state + '.scores[0].at)'));
+    assert.deepEqual(await host.run('(({at, ...score}) => score)(' + state + '.scores[0])'), {
         kind: 'other', source: 'Custodians token', category: 'custodians', seat: 0, phase: 'Action', round: 1, points: 1,
     });
     assert.equal(await phone.run('document.documentElement.scrollWidth'), 390);
@@ -121,11 +122,15 @@ try {
     await wait(second, 'document.body.innerText.includes("Your turn")');
     assert.equal(await host.run(state + '.activeSeat'), 1);
     assert.equal(await host.run(state + '.actionTurnNumber'), 2);
+    assert.equal(await host.run(state + '.recap[0].waitMs'), 9000);
+    assert.deepEqual(await host.run(state + '.recap[0].plays[0].replies.map(r => [r.seat, r.follow])'), [[1, true], [2, false]]);
+    assert.deepEqual(await host.run(state + '.recap[0].turns'), [{seat: 0, ms: frozen, solo: false}]);
     assert.deepEqual(await host.run(state + '.actionTiming.slice(0,3)'), [
         {turns: 1, ms: frozen}, {turns: 0, ms: 3000}, {turns: 0, ms: 9000},
     ]);
     assert.equal(await host.run(state + '.clock.turnMs'), 0);
     await click(host, '#undo-action');
+    assert.equal(await host.run(state + '.recap[0].turns.length'), 0);
     await has('Your turn');
     await click(host, '#action-card-1');
     await wait(second, secondary + '?.hidden');
@@ -134,6 +139,7 @@ try {
     await click(host, '#end-action-turn');
     await has('Turn done');
     await click(host, '#undo-action');
+    assert.equal(await host.run(state + '.recap[0].turns.length'), 0);
     await has('Your turn');
     await click(second, '#secondaries button');
     await has('Waiting · Argent Flight');
@@ -146,6 +152,7 @@ try {
     assert.equal(await host.run(state + '.actionTurnNumber'), 2);
     await click(host, 'dialog[open] form[method=dialog] button');
     await click(host, '#undo-action');
+    assert.equal(await host.run(state + '.recap[0].turns.length'), 0);
     await has('Your turn');
     await click(host, '#action-card-1');
     await wait(second, secondary + '?.hidden');
@@ -167,6 +174,7 @@ try {
     assert.equal(await host.run(state + '.actionTurnNumber'), 2);
     await wait(second, secondary + '?.hidden');
     await click(host, '#undo-action');
+    assert.equal(await host.run(state + '.recap[0].turns.length'), 0);
     await has('Your turn');
     const patch = changes => host.run(`{
         const game = ${state};
@@ -186,7 +194,8 @@ try {
     await click(phone, '#score button');
     await has('3 VP');
     assert.ok(!await phone.run(options + '.includes("First ·")'));
-    assert.deepEqual(await host.run(state + '.scores[1]'), {
+    assert.ok(await host.run('Number.isSafeInteger(' + state + '.scores[1].at)'));
+    assert.deepEqual(await host.run('(({at, ...score}) => score)(' + state + '.scores[1])'), {
         kind: 'public', source: 'Second', seat: 0, phase: 'Status', round: 1, points: 2,
     });
     await wait(second, 'document.querySelector("#score").dataset.revision === ' + JSON.stringify(revision));

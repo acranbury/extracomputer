@@ -56,6 +56,10 @@
         black: '#757982', blue: '#507aff', green: '#37b65b', purple: '#b05ad9',
         red: '#ff5050', yellow: '#ffef42', orange: '#ff972e', hotpink: '#ff61b6',
     };
+    if (document.querySelector('meta[name="shared-recap"]')) {
+        showSharedRecap(factions, seatColors);
+        return;
+    }
     const previewMap = createDraftMap(byId('preview-map'), factions, true);
     const gameMapPanel = byId('game-map');
     const gameMap = tableDisplay ? null : createDraftMap(gameMapPanel, factions);
@@ -193,11 +197,11 @@
     const scoring = createScoring({tableDisplay, factions, getGame: () => game, seatName: strategyPhase.seatName,
         publish: () => reviewingDraft ? scoring.render() : publish()});
     const expedition = createExpedition({tableDisplay, factions, getGame: () => game, publish, seatName: strategyPhase.seatName});
-    const results = createResults({tableDisplay, factions, seatName: strategyPhase.seatName,
+    const results = createResults({tableDisplay, factions, seatColors, seatName: strategyPhase.seatName,
         getGame: () => game, storeGame, snapshot: clocks.snapshot, refresh: renderGame, showError});
     const room = tableDisplay ? null : window.createPlayerRoom?.({
         getGame: () => game, factions, strategy: strategyPhase, action: actionPhase, agenda: agendaPhase,
-        expedition, scoring,
+        expedition, scoring, storeGame,
     });
     let displayedMap;
 
@@ -214,6 +218,7 @@
 
     function publish() {
         if (reviewingDraft) return;
+        recordPhase(game);
         storeGame(game);
         byId('save-status').hidden = true;
         renderGame();

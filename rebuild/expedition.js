@@ -81,6 +81,9 @@ function createExpedition({tableDisplay, factions, getGame, publish, seatName}) 
     }
     function assign(index, seat) {
         update(state => {
+            state.claimOrder ??= [];
+            if (seat === null) state.claimOrder = state.claimOrder.filter(slice => slice !== index);
+            else if (state.claims[index] === null) state.claimOrder.push(index);
             state.claims[index] = seat;
             if (seat !== null) gain(state, seat);
         });

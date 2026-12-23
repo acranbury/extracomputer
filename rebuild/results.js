@@ -39,7 +39,121 @@ function resultStats(game) {
     return stats;
 }
 
-function createResults({tableDisplay, factions, seatName, getGame, storeGame, snapshot, refresh, showError}) {
+function downloadResultJSON(name, data) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'}));
+    link.download = name + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+async function showSharedRecap(factions, seatColors) {
+    const main = document.querySelector('main');
+    const splash = document.getElementById('winner-splash');
+    const message = document.createElement('p');
+    message.textContent = 'Loading game recap…';
+    main.replaceChildren(message, splash);
+    document.body.replaceChildren(main);
+    try {
+        const response = await fetch(location.pathname.replace(/\/$/, '') + '/result');
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        const renderer = createResultRenderer({factions, seatColors,
+            seatName: seat => factions.get(seat.faction).name, isCurrent: () => false});
+        renderer.show(result);
+        document.getElementById('download-winner-image').onclick = () => renderer.download(result);
+        document.getElementById('correct-saved-result').remove();
+        document.getElementById('back-to-game').remove();
+        document.getElementById('download-result').remove();
+        message.remove();
+        splash.hidden = false;
+    } catch {
+        message.textContent = 'Could not load this game recap. Check the link and reload.';
+    }
+}
+
+function createResultRenderer({factions, seatColors, seatName, isCurrent, showError}) {
+    const byId = id => document.getElementById(id);
+    const recap = createRecap({factions, seatColors, isCurrent, showError});
+    function node(tag, value) {
+        const element = document.createElement(tag);
+        element.textContent = value;
+        return element;
+    }
+
+    function displayName(seat) {
+        const player = seat.name.trim();
+        return player ? seatName(seat) + ' · ' + player : seatName(seat);
+    }
+
+    function resultView(result) {
+        const {game, winner, vp} = result;
+        const stats = resultStats(game);
+        const rows = game.seats.map((seat, index) => ({
+            seat, index, name: displayName(seat), vp: vp?.[index] ?? stats[index].vp,
+        })).sort((a, b) => b.vp - a.vp);
+        return {
+            title: seatName(game.seats[winner]) + ' wins',
+            time: game.round + (game.round === 1 ? ' round' : ' rounds') + ' · ' + formatPlayTime(game.clock.gameMs) + ' play time',
+            rows, stats,
+        };
+    }
+
+    function show(result) {
+        if (!result) return recap(null);
+        const {title, time, rows, stats} = resultView(result);
+        const recapPlayers = recap(result, stats);
+        const faction = factions.get(result.game.seats[result.winner].faction);
+        const portrait = byId('winner-portrait');
+        portrait.onerror = () => {
+            portrait.onerror = null;
+            portrait.src = faction.emblem;
+        };
+        portrait.src = faction.portrait;
+        byId('winner-title').textContent = title;
+        byId('winner-time').textContent = time;
+        byId('final-standings').replaceChildren(...rows.map(({seat, name, vp, index}) => {
+            const row = document.createElement('li');
+            const icon = new Image(32, 32);
+            icon.src = factions.get(seat.faction).icon;
+            icon.alt = '';
+            row.append(icon, node('span', name), node('strong', vp + ' VP'));
+            if (index === result.winner) row.setAttribute('data-winner', '');
+            return row;
+        }));
+        byId('result-faction-stats').replaceChildren(...rows.map(({index, name, vp}) => {
+            const entry = stats[index];
+            const timing = result.game.actionTiming?.[index];
+            const section = document.createElement('section');
+            const sources = document.createElement('ul');
+            const difference = vp - entry.vp;
+            sources.replaceChildren(...Array.from(entry.sources, ([source, points]) => node('li', source + ' · ' + points + ' VP')));
+            if (difference) sources.append(node('li', 'Result correction · ' + (difference > 0 ? '+' : '') + difference + ' VP'));
+            section.append(
+                node('h3', name + ' · ' + vp + ' VP'),
+                sources,
+                node('p', timing?.turns ? 'Action turns · ' + timing.turns + ' · Total ' + formatPlayTime(timing.ms) +
+                    ' · Average ' + formatPlayTime(timing.ms / timing.turns) : timing?.ms ? 'Secondary decisions · ' + formatPlayTime(timing.ms) :
+                        'No timed Action turns recorded'),
+                node('p', 'Rounds as Speaker · ' + entry.speaker + ' · Ballots cast · ' + entry.ballots +
+                    ' · Votes cast · ' + entry.votes + ' · Agenda Wins · ' + entry.wins),
+            );
+            const timeline = recapPlayers[index].milestones.filter(m => m.at != null);
+            if (timeline.length) section.append(node('p', 'Scoring times · ' +
+                timeline.map(m => m.vp + ' VP at ' + formatPlayTime(m.at)).join(' · ')));
+            return section;
+        }));
+    }
+
+    function download(result) {
+        const {title, time, rows} = resultView(result);
+        downloadWinnerImage(title, time, rows);
+    }
+
+    return {show, download, resultView};
+}
+
+function createResults({tableDisplay, factions, seatColors, seatName, getGame, storeGame, snapshot, refresh, showError}) {
     const key = 'extracomputer.rebuild.history';
     const byId = id => document.getElementById(id);
     const confirmDialog = byId('winner-dialog');
@@ -48,10 +162,20 @@ function createResults({tableDisplay, factions, seatName, getGame, storeGame, sn
     const finish = byId('confirm-game-result');
     const targetStatus = byId('winner-target-status');
     const splash = byId('winner-splash');
+    const renderer = createResultRenderer({factions, seatColors, seatName,
+        isCurrent: result => result.game.id === getGame().id, showError});
+    const {resultView} = renderer;
     let history = read();
     let selected;
     let shown;
     let total;
+    const archive = window.createArchive?.({tableDisplay, read, save, viewing, openResult});
+    function openResult(result) {
+        selected = result.game.id === getGame().id ? undefined : result.game.id;
+        historyDialog.close();
+        refresh();
+        byId('winner-title').focus();
+    }
 
     function read() {
         try {
@@ -93,24 +217,6 @@ function createResults({tableDisplay, factions, seatName, getGame, storeGame, sn
         return game.seats.map((seat, i) => new Option(seatName(seat), i));
     }
 
-    function displayName(seat) {
-        const player = seat.name.trim();
-        return player ? seatName(seat) + ' · ' + player : seatName(seat);
-    }
-
-    function resultView(result) {
-        const {game, winner, vp} = result;
-        const stats = resultStats(game);
-        const rows = game.seats.map((seat, index) => ({
-            seat, index, name: displayName(seat), vp: vp?.[index] ?? stats[index].vp,
-        })).sort((a, b) => b.vp - a.vp);
-        return {
-            title: seatName(game.seats[winner]) + ' wins',
-            time: game.round + (game.round === 1 ? ' round' : ' rounds') + ' · ' + formatPlayTime(game.clock.gameMs) + ' play time',
-            rows, stats,
-        };
-    }
-
     function render(totals) {
         total = totals;
         const result = viewing();
@@ -123,56 +229,23 @@ function createResults({tableDisplay, factions, seatName, getGame, storeGame, sn
         byId('back-to-game').hidden = selected === undefined || result === current();
         if (result === shown) return;
         shown = result;
+        archive?.render(result);
         if (!result) {
+            renderer.show(null);
             editDialog.close();
             byId('result-stats').open = false;
             return;
         }
 
-        const {title, time, rows, stats} = resultView(result);
-        const faction = factions.get(result.game.seats[result.winner].faction);
-        const portrait = byId('winner-portrait');
-        portrait.onerror = () => {
-            portrait.onerror = null;
-            portrait.src = faction.emblem;
-        };
-        portrait.src = faction.portrait;
-        byId('winner-title').textContent = title;
-        byId('winner-time').textContent = time;
         byId('correct-saved-result').hidden = tableDisplay;
-        byId('final-standings').replaceChildren(...rows.map(({seat, name, vp, index}) => {
-            const row = document.createElement('li');
-            const icon = new Image(32, 32);
-            icon.src = factions.get(seat.faction).icon;
-            icon.alt = '';
-            row.append(icon, node('span', name), node('strong', vp + ' VP'));
-            if (index === result.winner) row.setAttribute('data-winner', '');
-            return row;
-        }));
-        byId('result-faction-stats').replaceChildren(...rows.map(({index, name, vp}) => {
-            const entry = stats[index];
-            const timing = result.game.actionTiming?.[index];
-            const section = document.createElement('section');
-            const sources = document.createElement('ul');
-            const difference = vp - entry.vp;
-            sources.replaceChildren(...Array.from(entry.sources, ([source, points]) => node('li', source + ' · ' + points + ' VP')));
-            if (difference) sources.append(node('li', 'Result correction · ' + (difference > 0 ? '+' : '') + difference + ' VP'));
-            section.append(
-                node('h3', name + ' · ' + vp + ' VP'),
-                sources,
-                node('p', timing?.turns ? 'Action turns · ' + timing.turns + ' · Total ' + formatPlayTime(timing.ms) +
-                    ' · Average ' + formatPlayTime(timing.ms / timing.turns) : timing?.ms ? 'Secondary decisions · ' + formatPlayTime(timing.ms) :
-                        'No timed Action turns recorded'),
-                node('p', 'Rounds as Speaker · ' + entry.speaker + ' · Ballots cast · ' + entry.ballots +
-                    ' · Votes cast · ' + entry.votes + ' · Agenda Wins · ' + entry.wins),
-            );
-            return section;
-        }));
+        renderer.show(result);
     }
 
-    byId('download-winner-image').onclick = () => {
-        const {title, time, rows} = resultView(viewing());
-        downloadWinnerImage(title, time, rows);
+    byId('download-winner-image').onclick = () => renderer.download(viewing());
+    byId('download-result').onclick = () => {
+        const {game, date, winner, vp} = viewing();
+        downloadResultJSON('extracomputer-result-' + game.id, {format: 'extracomputer-result', version: 1,
+            result: {game, date, winner, vp}});
     };
 
     if (!tableDisplay) {
@@ -197,10 +270,12 @@ function createResults({tableDisplay, factions, seatName, getGame, storeGame, sn
                 }
             }
             const result = {game: snapshot(), winner: Number(winner.value), date: Date.now()};
+            if (archive) result.archive = {pending: true};
             if (!save([result, ...history])) {
                 confirmDialog.close();
                 return;
             }
+            archive?.sync();
             game.clock = result.game.clock;
             storeGame(game);
             confirmDialog.close();
@@ -214,12 +289,7 @@ function createResults({tableDisplay, factions, seatName, getGame, storeGame, sn
             list.replaceChildren(...history.map(result => {
                 const row = document.createElement('li');
                 const button = node('button', new Date(result.date).toLocaleString() + ' · ' + resultView(result).title);
-                button.onclick = () => {
-                    selected = result.game.id === getGame().id ? undefined : result.game.id;
-                    historyDialog.close();
-                    refresh();
-                    byId('winner-title').focus();
-                };
+                button.onclick = () => openResult(result);
                 row.append(button);
                 return row;
             }));
@@ -258,7 +328,8 @@ function createResults({tableDisplay, factions, seatName, getGame, storeGame, sn
             if (vp.some(value => !Number.isSafeInteger(value) || value < 0)) return;
             const updated = {...result, winner: Number(byId('correct-winner').value), vp};
             history = read();
-            save(history.map(record => record.game.id === result.game.id ? updated : record));
+            if (archive) updated.archive = {...result.archive, pending: true};
+            if (save(history.map(record => record.game.id === result.game.id ? updated : record))) archive?.sync();
             editDialog.close();
         };
     }

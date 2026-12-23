@@ -44,7 +44,7 @@ const portableSave = (() => {
             if (!colors.has(seat.color) && !(setup && seat.color === '')) return false;
         }
         if (!setup && (!distinct(seats.map(s => s.faction)) || !distinct(seats.map(s => s.color)))) return false;
-        if (!validScoring(game) || !validStatus(game) || !validAgendas(game) || !validExpedition(game) || !validResultTracking(game)) return false;
+        if (!validScoring(game) || !validStatus(game) || !validAgendas(game) || !validExpedition(game) || !validResultTracking(game) || !validRecap(game)) return false;
         if (game.map !== undefined && !validMap(game.map, count)) return false;
         if (game.speakerBeforePolitics !== undefined && !seatIndex(game.speakerBeforePolitics)) return false;
         if (!setup && (!record(clock) || clock.since !== null || !integer(clock.gameMs, 0) ||
