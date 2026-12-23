@@ -44,11 +44,20 @@ const portableSave = (() => {
             if (!colors.has(seat.color) && !(setup && seat.color === '')) return false;
         }
         if (!setup && (!distinct(seats.map(s => s.faction)) || !distinct(seats.map(s => s.color)))) return false;
-        if (!validScoring(game) || !validStatus(game) || !validAgendas(game)) return false;
+        if (!validScoring(game) || !validStatus(game) || !validAgendas(game) || !validExpedition(game) || !validResultTracking(game)) return false;
         if (game.map !== undefined && !validMap(game.map, count)) return false;
         if (game.speakerBeforePolitics !== undefined && !seatIndex(game.speakerBeforePolitics)) return false;
         if (!setup && (!record(clock) || clock.since !== null || !integer(clock.gameMs, 0) ||
             !integer(clock.turnMs, 0, clock.gameMs))) return false;
+
+        const wait = game.secondaryWait;
+        if (wait !== undefined && (phase !== 'Action' || !record(wait) || typeof wait.passing !== 'boolean' ||
+            !Array.isArray(wait.pending) || !distinct(wait.pending) || !wait.pending.every(seatIndex) ||
+            wait.pending.includes(game.activeSeat))) return false;
+
+        const goods = game.strategyTradeGoods;
+        if (goods !== undefined && (!Array.isArray(goods) || goods.length !== 8 ||
+            !goods.every(amount => integer(amount, 0, game.round)))) return false;
 
         const handSize = count === 4 ? 2 : 1;
         const hands = Array(count).fill(0);
@@ -86,6 +95,8 @@ const portableSave = (() => {
         return actionUndo?.round === game.round && typeof actionUndo.label === 'string' &&
             (actionUndo.turnMs === undefined || integer(actionUndo.turnMs, 0, clock.gameMs)) &&
             record(actionUndo.previous) && (actionUndo.previous.phase ?? phase) === 'Action' &&
+            (actionUndo.previous.speaker === undefined || seatIndex(actionUndo.previous.speaker)) &&
+            (actionUndo.previous.speakerBeforePolitics == null || seatIndex(actionUndo.previous.speakerBeforePolitics)) &&
             validAction({...game, ...actionUndo.previous});
     }
 
@@ -102,6 +113,8 @@ const portableSave = (() => {
         if (!validGame(save.game, factions, colors)) {
             throw new Error('This save contains incomplete or invalid game data.');
         }
+        // The portable file includes accrued time. The original room owns the live prompts.
+        delete save.game.secondaryWait;
         return save.game;
     }
 

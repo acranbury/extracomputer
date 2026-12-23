@@ -27,10 +27,11 @@ function lawLabels(active, short = false) {
     });
 }
 
-function createLawReference(seatName) {
+function createLawReference({seatName, factions, tableDisplay}) {
     const button = document.getElementById('show-laws');
     const dialog = document.getElementById('laws-dialog');
     const list = document.getElementById('active-laws');
+    const summary = document.getElementById('law-summary');
     const history = document.getElementById('agenda-history');
     let rendered;
 
@@ -49,13 +50,15 @@ function createLawReference(seatName) {
         const records = game.agendas ?? [];
         button.hidden = !records.length;
         if (button.hidden) {
+            summary.hidden = true;
             dialog.close();
             rendered = undefined;
             history.replaceChildren();
             list.replaceChildren();
             return;
         }
-        const key = JSON.stringify([game.seats, records]);
+        const compactSummary = tableDisplay && game.phase === 'Action';
+        const key = JSON.stringify([game.seats, records, compactSummary]);
         if (key === rendered) return;
         rendered = key;
         const {active, repealedBy} = lawRecord(records);
@@ -90,6 +93,24 @@ function createLawReference(seatName) {
             detail.append(ballots);
             return detail;
         });
+        summary.hidden = !active.size;
+        summary.querySelector('ul').replaceChildren(...Array.from(active.values(), law => {
+            const {outcome} = law.ruling;
+            const item = textElement('li', law.name);
+            if (tableDisplay && law.mode === 'ForAgainst' && outcome === 'For') return item;
+            const seat = compactSummary && law.mode === 'ElectPlayer' && game.seats.find(seat => seatName(seat) === outcome);
+            const faction = seat && factions.get(seat.faction);
+            if (faction) {
+                const logo = document.createElement('img');
+                logo.className = 'faction-icon';
+                logo.src = faction.icon;
+                logo.alt = logo.title = outcome;
+                item.append(' ', logo);
+            } else {
+                item.append(' · ' + outcome);
+            }
+            return item;
+        }));
         const labels = lawLabels(active);
         list.replaceChildren(...Array.from(active.keys(), (id, index) => {
             const item = document.createElement('li');

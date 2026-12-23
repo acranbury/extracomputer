@@ -36,12 +36,10 @@ function renderInitiativeRows(list, order, labelFor, move, extraControl) {
 function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks}) {
     const byId = id => document.getElementById(id);
     const speaker = byId('phase-speaker');
-    const politics = 3;
-    const speakerDialog = byId('politics-speaker');
     const correction = byId('strategy-corrections');
     const startAction = byId('start-action');
     const naalu = factionList[NAALU_FACTION][FACTION_SHORTNAME];
-    const cardColors = ['#ff7474', '#f3a052', '#ffe08a', '#7cd7a2', '#74dce6', '#8bbfff', '#a8aaff', '#da9af5'];
+    const cardColors = ['#ff5757', '#ff942f', '#ffdf4d', '#47db83', '#37dce9', '#5baaff', '#9485ff', '#e676ff'];
     const cards = gStrategy.map(([name], index) => ({name, number: index + 1, color: cardColors[index]}));
 
     function seatName(seat) {
@@ -93,47 +91,31 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
         container.replaceChildren(...picks.map(number => {
             const card = document.createElement('span');
             const played = game.playedCards?.includes(number);
-            if (tableDisplay) {
-                const rank = document.createElement('b');
-                rank.textContent = number;
-                card.append(rank, ' ' + cards[number - 1].name);
-            } else {
-                card.textContent = cardName(number);
+            const rank = document.createElement('b');
+            rank.textContent = number;
+            card.append(rank, ' ' + cards[number - 1].name);
+            if (played) {
+                const state = document.createElement('small');
+                state.className = 'played-label';
+                state.textContent = ' · Played';
+                card.append(state);
             }
-            if (played) card.append(' · Played');
             card.classList.toggle('played', Boolean(played));
             card.style.setProperty('--strategy-color', cards[number - 1].color);
             return card;
         }));
     }
 
-    function askForSpeaker(game) {
-        const choices = game.seats.map((seat, index) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            const icon = new Image(32, 32);
-            icon.alt = '';
-            icon.src = factions.get(seat.faction).icon;
-            const player = seat.name?.trim();
-            const label = player ? player + ' · ' + seatName(seat) : seatName(seat);
-            button.append(icon, label + (game.speaker === index ? ' (current)' : ''));
-            button.addEventListener('click', () => {
-                speakerDialog.close();
-                if (game !== getGame() || game.phase !== 'Strategy' || game.speaker === index) return;
-                game.speakerBeforePolitics = game.speaker;
-                game.speaker = index;
-                publish();
-            });
-            return button;
-        });
-        byId('speaker-choices').replaceChildren(...choices);
-        speakerDialog.showModal();
-    }
-
-    function undoPoliticsSpeaker(game) {
-        if (!Object.hasOwn(game, 'speakerBeforePolitics')) return;
-        game.speaker = game.speakerBeforePolitics;
-        delete game.speakerBeforePolitics;
+    function pickCard(number) {
+        const game = getGame();
+        if (game.phase !== 'Strategy') return;
+        const [seat] = remainingPicks(game);
+        const picks = game.strategyPicks ?? [];
+        if (seat === undefined || picks.some(pick => pick.card === number)) return;
+        const previousTurnMs = clocks.resetTurn(game);
+        game.strategyPicks = [...picks, {seat, card: number, previousTurnMs}];
+        publish();
+        return true;
     }
 
     const pickerButtons = tableDisplay ? [] : cards.map(card => {
@@ -142,20 +124,12 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
         button.textContent = cardName(card.number);
         button.style.setProperty('--strategy-color', card.color);
         button.addEventListener('click', () => {
-            const game = getGame();
-            if (game.phase !== 'Strategy') return;
-            const [seat] = remainingPicks(game);
-            const picks = game.strategyPicks ?? [];
-            if (seat === undefined || picks.some(pick => pick.card === card.number)) return;
             const focused = document.activeElement === button;
-            const previousTurnMs = clocks.resetTurn(game);
-            game.strategyPicks = [...picks, {seat, card: card.number, previousTurnMs}];
-            publish();
+            if (!pickCard(card.number)) return;
             if (focused) {
                 const next = remainingPicks(game).length ? pickerButtons.find(item => !item.disabled) : startAction;
                 next?.focus();
             }
-            if (card.number === politics) askForSpeaker(game);
         });
         return button;
     });
@@ -178,12 +152,10 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
                 const number = Number(select.value);
                 if (!cards[number - 1] || number === pick.card) return;
                 const other = picks.find(entry => entry.card === number);
-                if (!other && pick.card === politics) undoPoliticsSpeaker(game);
                 if (other) other.card = pick.card;
                 pick.card = number;
                 publish();
                 byId(select.id).focus();
-                if (!other && number === politics) askForSpeaker(game);
             });
             label.append(select);
             return label;
@@ -208,16 +180,90 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
         const player = game.seats[seat];
         cue.style.setProperty('--cue-color', player.color || '#758399');
         byId(id + '-faction').textContent = seatName(player);
-        if (tableDisplay) {
-            const emblem = cue.querySelector('.cue-emblem');
-            const faction = factions.get(player.faction);
-            emblem.hidden = !faction;
-            if (faction) emblem.src = faction.icon;
+        const emblem = cue.querySelector('.cue-emblem');
+        const faction = factions.get(player.faction);
+        emblem.hidden = !faction;
+        if (!faction) return;
+        const large = tableDisplay && id === 'current';
+        const src = large ? faction.emblem : faction.icon;
+        if (emblem.getAttribute('src') === src) return;
+        if (large) {
+            emblem.style.maxWidth = '';
+            emblem.onload = () => {
+                emblem.style.maxWidth = Math.round(emblem.naturalWidth * 1.35) + 'px';
+            };
+            emblem.onerror = () => {
+                emblem.onerror = null;
+                faction.emblem = faction.icon;
+                emblem.src = faction.icon;
+            };
         }
+        emblem.src = src;
+    }
+
+    function tradeGoods(game, number) {
+        return game.strategyTradeGoods?.[number - 1] ?? 0;
+    }
+
+    function strategyWedge(number) {
+        // Stretch a circular fan to the available TV space, keeping its labels upright.
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 1000 500');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.setAttribute('aria-hidden', 'true');
+        const wedge = document.createElementNS(svg.namespaceURI, 'path');
+        wedge.setAttribute('d', 'M 5 500 A 495 495 0 0 1 42.68 310.57 L 241.31 392.85 A 280 280 0 0 0 220 500 Z');
+        wedge.setAttribute('transform', 'rotate(' + (number - 1) * 22.5 + ' 500 500)');
+        svg.append(wedge);
+        return svg;
+    }
+
+    function renderBoard(game, picks, reviewing) {
+        const board = byId('strategy-board');
+        const initiative = byId('strategy-initiative');
+        board.hidden = game.phase !== 'Strategy';
+        byId('seats').hidden = !board.hidden;
+        initiative.hidden = !reviewing;
+        if (board.hidden) return;
+
+        board.replaceChildren(...cards.map(({number, color}) => {
+            const item = document.createElement('li');
+            item.style.setProperty('--strategy-color', color);
+            const title = document.createElement('strong');
+            const rank = document.createElement('em');
+            rank.textContent = number;
+            title.append(rank, ' ' + cards[number - 1].name);
+            const label = document.createElement('div');
+            label.style.setProperty('--angle', (number - .5) * 22.5 + 'deg');
+            label.append(title);
+            item.append(strategyWedge(number), label);
+            const amount = tradeGoods(game, number);
+            const pick = picks.find(entry => entry.card === number);
+            if (pick) {
+                const player = game.seats[pick.seat];
+                const owner = document.createElement('span');
+                const icon = document.createElement('img');
+                icon.alt = '';
+                icon.src = factions.get(player.faction).icon;
+                owner.append(icon, seatName(player));
+                label.append(owner);
+                item.className = 'chosen';
+            }
+            if (amount) {
+                const goods = document.createElement('b');
+                goods.textContent = (pick ? '+' : '') + amount + ' TG';
+                label.append(goods);
+            }
+            return item;
+        }));
+        if (reviewing) initiative.replaceChildren(...initiativeOrder(game).map(seat => {
+            const item = document.createElement('li');
+            item.textContent = seatName(game.seats[seat]);
+            return item;
+        }));
     }
 
     function render(game, voters) {
-        if (speakerDialog.open) speakerDialog.close();
         const strategy = game.phase === 'Strategy';
         const action = game.phase === 'Action';
         const pending = strategy ? remainingPicks(game) : voters;
@@ -226,7 +272,7 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
         const voting = game.phase === 'Agenda' && (tableDisplay || voters.length > 0);
         byId('phase-cues').hidden = !strategy && !action && !voting;
         const turn = byId('action-turn-number');
-        turn.hidden = !action;
+        turn.hidden = tableDisplay || !action;
         turn.textContent = 'Turn ' + (game.actionTurnNumber ?? 1);
         const completed = byId('strategy-complete');
         completed.hidden = !reviewing;
@@ -239,16 +285,21 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
         byId('reset-initiative').hidden = !game.initiative;
 
         const [active, next] = action ? actionTurn(game, initiativeOrder(game)) : pending;
-        byId('current-label').textContent = voting ? 'Voting' : strategy ? 'Picking' : 'Active';
+        byId('current-label').textContent = game.secondaryWait ? 'Secondaries' : voting ? 'Voting' : strategy ? 'Picking' : 'Active';
         renderCue('current', game, active);
         renderCue('next', game, next);
-        if (tableDisplay) return;
+        if (tableDisplay) return renderBoard(game, picks, reviewing);
 
         if (reviewing) renderInitiative(game);
         else byId('initiative-order').replaceChildren();
         if (strategy || action) {
-            speaker.replaceChildren(...game.seats.map((seat, index) => new Option(seatName(seat), index)));
+            if (speaker.options.length !== game.seats.length ||
+                game.seats.some((seat, index) => speaker.options[index]?.text !== seatName(seat))) {
+                speaker.replaceChildren(...game.seats.map((seat, index) => new Option(seatName(seat), index)));
+            }
             speaker.value = game.speaker ?? '';
+            byId('phase-speaker-name').textContent = game.seats[game.speaker]
+                ? seatName(game.seats[game.speaker]) : 'Unassigned';
         }
         if (!strategy) {
             correction.open = false;
@@ -265,6 +316,10 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
             const game = getGame();
             if ((game.phase !== 'Strategy' && game.phase !== 'Action') || speaker.value === '') return;
             delete game.speakerBeforePolitics;
+            if (game.actionUndo) {
+                delete game.actionUndo.previous.speaker;
+                delete game.actionUndo.previous.speakerBeforePolitics;
+            }
             game.speaker = Number(speaker.value);
             publish();
         });
@@ -273,7 +328,6 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
             if (game.phase !== 'Strategy' || !game.strategyPicks?.length) return;
             const pick = game.strategyPicks.pop();
             clocks.resetTurn(game, pick.previousTurnMs);
-            if (pick.card === politics) undoPoliticsSpeaker(game);
             delete game.initiative;
             publish();
             if (!game.strategyPicks.length) pickerButtons[0].focus();
@@ -288,13 +342,15 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
         startAction.addEventListener('click', () => {
             const game = getGame();
             if (game.phase !== 'Strategy' || remainingPicks(game).length) return;
+            // Commit only the final picks so undo and corrections preserve the opening balances.
+            game.strategyTradeGoods = cards.map(({number}) =>
+                game.strategyPicks.some(pick => pick.card === number) ? 0 : tradeGoods(game, number) + 1);
             game.initiative = initiativeOrder(game);
             game.activeSeat = game.initiative[0];
             game.actionTurnNumber = 1;
             game.passedSeats = [];
             game.playedCards = [];
             delete game.actionUndo;
-            delete game.speakerBeforePolitics;
             clocks.resetTurn(game);
             game.phase = 'Action';
             publish();
@@ -302,5 +358,5 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
         });
     }
 
-    return {render, renderSeatCards, initiativeOrder, awaitingInitiative, seatName, picksFor, cardName};
+    return {render, renderSeatCards, initiativeOrder, awaitingInitiative, seatName, picksFor, cardName, remainingPicks, pickCard};
 }

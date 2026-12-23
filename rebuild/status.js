@@ -100,11 +100,11 @@ function createStatusPhase({tableDisplay, getGame, publish, clocks}) {
             const game = getGame();
             if (game.phase !== 'Status' || !statusSteps.every(([key]) => completed(game, key))) return;
             for (const field of ['statusDone', 'statusReveal', 'strategyPicks', 'initiative', 'activeSeat',
-                'actionTurnNumber', 'playedCards', 'passedSeats', 'actionUndo']) delete game[field];
+                'actionTurnNumber', 'playedCards', 'passedSeats', 'actionUndo', 'speakerBeforePolitics']) delete game[field];
             if (game.custodiansRemoved) {
                 game.phase = 'Agenda';
             } else {
-                game.round++;
+                advanceRound(game);
                 game.phase = 'Strategy';
             }
             clocks.resetTurn(game);

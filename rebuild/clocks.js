@@ -1,7 +1,13 @@
 'use strict';
 
+function formatPlayTime(ms) {
+    const total = Math.floor(ms / 1000);
+    return [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+        .map(unit => String(unit).padStart(2, '0')).join(':');
+}
+
 // The operator owns the running interval. The display only reads it.
-function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
+function createClocks({tableDisplay, getGame, publish, storageKey, showError, isFinished}) {
     const heartbeatKey = storageKey + '.lastTick';
     const panel = document.getElementById('clocks');
     const toggle = document.getElementById('toggle-clocks');
@@ -10,20 +16,19 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
     const gameTime = document.getElementById('game-clock');
     let lastTick = 0;
 
-    function format(ms) {
-        const total = Math.floor(ms / 1000);
-        return [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
-            .map(unit => String(unit).padStart(2, '0')).join(':');
-    }
-
     function elapsed(clock, now) {
         return clock.since === null ? 0 : Math.max(0, now - clock.since);
     }
 
-    function checkpoint(clock, now) {
+    function checkpoint(game, now = Date.now()) {
+        const {clock, secondaryWait} = game;
         const delta = elapsed(clock, now);
         clock.gameMs += delta;
-        clock.turnMs += delta;
+        if (secondaryWait) {
+            // Each outstanding seat owns its full decision interval, even when they overlap.
+            game.actionTiming ??= game.seats.map(() => ({turns: 0, ms: 0}));
+            for (const seat of secondaryWait.pending) game.actionTiming[seat].ms += delta;
+        } else clock.turnMs += delta;
         if (clock.since !== null) clock.since = now;
     }
 
@@ -32,7 +37,7 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
     }
 
     function resetTurn(game, turnMs = 0) {
-        checkpoint(game.clock, Date.now());
+        checkpoint(game);
         const previous = game.clock.turnMs;
         game.clock.turnMs = turnMs;
         return previous;
@@ -41,7 +46,7 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
     function snapshot() {
         const game = structuredClone(getGame());
         if (game.clock) {
-            checkpoint(game.clock, Date.now());
+            checkpoint(game);
             game.clock.since = null;
         }
         return game;
@@ -49,8 +54,8 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
 
     function pause() {
         const {clock} = getGame();
-        if (!clock || clock.since === null) return;
-        checkpoint(clock, Date.now());
+        if (!clock || clock.since === null || isFinished()) return;
+        checkpoint(getGame());
         clock.since = null;
         publish();
     }
@@ -69,11 +74,11 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
     }
 
     function paint() {
-        const {clock} = getGame();
+        const {clock, secondaryWait} = getGame();
         if (!clock) return;
         const delta = elapsed(clock, Date.now());
-        turnTime.textContent = format(clock.turnMs + delta);
-        gameTime.textContent = format(clock.gameMs + delta);
+        turnTime.textContent = formatPlayTime(clock.turnMs + (secondaryWait ? 0 : delta));
+        gameTime.textContent = formatPlayTime(clock.gameMs + delta);
     }
 
     if (!tableDisplay) {
@@ -88,7 +93,7 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
     }
 
     function recover() {
-        if (tableDisplay) return;
+        if (tableDisplay || isFinished()) return;
         // A normal close saves exactly. After a crash, charge only through
         // the last heartbeat, never the gap before the next sitting.
         const {clock} = getGame();
@@ -99,7 +104,7 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
             } catch {
                 showError('The last clock update could not be read.');
             }
-            checkpoint(clock, savedAt);
+            checkpoint(getGame(), savedAt);
             clock.since = null;
             publish();
         }
@@ -107,7 +112,7 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
 
     setInterval(() => {
         const {clock} = getGame();
-        if (!clock || clock.since === null) return;
+        if (!clock || clock.since === null || isFinished()) return;
         const now = Date.now();
         if (!tableDisplay && now - lastTick >= 1000) {
             lastTick = now;
@@ -120,5 +125,5 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError}) {
         paint();
     }, 250);
 
-    return {start, render, resetTurn, recover, snapshot};
+    return {start, render, resetTurn, recover, snapshot, checkpoint};
 }

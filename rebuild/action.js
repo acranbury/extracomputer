@@ -13,7 +13,7 @@ function actionTurn(game, order) {
     return [active, next === active ? undefined : next];
 }
 
-function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
+function createActionPhase({factions, strategy, tableDisplay, getGame, publish, clocks, pendingSecondaries}) {
     const byId = id => document.getElementById(id);
     const panel = byId('action-panel');
     const controls = byId('action-controls');
@@ -22,20 +22,30 @@ function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
     const undo = byId('undo-action');
     const corrections = byId('action-corrections');
     const activeSelect = byId('action-active-seat');
-    const actionFields = ['phase', 'activeSeat', 'actionTurnNumber', 'initiative', 'passedSeats', 'playedCards'];
+    const speakerDialog = byId('politics-speaker');
+    const politics = 3;
+    const actionFields = ['phase', 'activeSeat', 'actionTurnNumber', 'initiative', 'passedSeats', 'playedCards',
+        'actionTiming', 'speaker', 'speakerBeforePolitics'];
 
     function currentUndo(game) {
         return game.actionUndo?.round === game.round ? game.actionUndo : null;
     }
 
-    function change(game, label, changes) {
+    function change(game, label, changes, completedSeat) {
         // A checkpoint contains only the fields changed by this operation.
-        // Speaker, map, and later Status records can change independently.
+        // Map and later Status records can change independently.
         const previous = Object.fromEntries(Object.keys(changes).map(field => [field, game[field] ?? null]));
         Object.assign(game, changes);
         game.actionUndo = {label, round: game.round, previous};
         if (Object.hasOwn(changes, 'activeSeat')) {
             game.actionUndo.turnMs = clocks.resetTurn(game);
+            delete game.secondaryWait;
+        }
+        if (completedSeat !== undefined) {
+            const timing = game.actionTiming ?? game.seats.map(() => ({turns: 0, ms: 0}));
+            previous.actionTiming = game.actionTiming ?? null;
+            game.actionTiming = timing.map((seat, index) => index === completedSeat ?
+                {turns: seat.turns + 1, ms: seat.ms + game.actionUndo.turnMs} : seat);
         }
         publish();
     }
@@ -53,15 +63,51 @@ function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
             if (next === undefined) changes.phase = 'Status';
             else if (endsTurn) changes.actionTurnNumber = (game.actionTurnNumber ?? 1) + 1;
         }
-        change(game, endsTurn ? 'pass' : 'pass correction', changes);
+        change(game, endsTurn ? 'pass' : 'pass correction', changes, endsTurn ? seat : undefined);
         if (game.phase === 'Status') undo.focus();
     }
 
-    function recordCard(game, number, marked) {
+    function askForSpeaker(game, selectSpeaker) {
+        const choices = game.seats.map((seat, index) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            const icon = new Image(32, 32);
+            icon.alt = '';
+            icon.src = factions.get(seat.faction).icon;
+            const player = seat.name?.trim();
+            const label = player ? player + ' · ' + strategy.seatName(seat) : strategy.seatName(seat);
+            button.append(icon, label + (game.speaker === index ? ' (current)' : ''));
+            button.addEventListener('click', () => {
+                if (!speakerDialog.open) return;
+                speakerDialog.close();
+                if (game === getGame() && game.phase === 'Action') selectSpeaker(index);
+            });
+            return button;
+        });
+        byId('speaker-choices').replaceChildren(...choices);
+        speakerDialog.showModal();
+    }
+
+    function recordCard(game, number, marked, control, chosenSpeaker) {
         const played = game.playedCards ?? [];
         if (played.includes(number) === marked) return;
         const playedCards = marked ? [...played, number] : played.filter(card => card !== number);
-        change(game, 'card change', {playedCards});
+        function commit(changes) {
+            change(game, 'card change', {playedCards, ...changes});
+            if (control) byId(control.id).focus();
+        }
+
+        if (number === politics && marked) {
+            if (chosenSpeaker !== undefined) return commit({speaker: chosenSpeaker, speakerBeforePolitics: game.speaker});
+            if (control.type === 'checkbox') control.checked = false;
+            askForSpeaker(game, speaker => commit({speaker, speakerBeforePolitics: game.speaker}));
+            return;
+        }
+        if (number === politics && game.speakerBeforePolitics !== undefined) {
+            commit({speaker: game.speakerBeforePolitics, speakerBeforePolitics: undefined});
+            return;
+        }
+        commit();
     }
 
     function renderCards(game, seat) {
@@ -79,8 +125,7 @@ function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
                 if (getGame() !== game || game.phase !== 'Action') return;
                 const [active] = actionTurn(game, strategy.initiativeOrder(game));
                 if (active !== seat) return;
-                recordCard(game, number, !played.includes(number));
-                byId(button.id).focus();
+                recordCard(game, number, !played.includes(number), button);
             });
             return button;
         }));
@@ -96,7 +141,7 @@ function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
         checkbox.setAttribute('aria-label', text + ' for ' + faction);
         checkbox.addEventListener('change', () => {
             if (getGame() !== game || game.phase !== 'Action') return;
-            update(checkbox.checked);
+            update(checkbox.checked, checkbox);
             if (game.phase === 'Action') byId(id).focus();
         });
         label.append(checkbox, ' ' + text);
@@ -121,7 +166,7 @@ function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
                 for (const number of strategy.picksFor(game, index).sort((a, b) => a - b)) {
                     fields.append(correctionCheckbox(game, 'action-played-' + number,
                         strategy.cardName(number) + ' played', faction, game.playedCards?.includes(number) ?? false,
-                        checked => recordCard(game, number, checked)));
+                        (checked, checkbox) => recordCard(game, number, checked, checkbox)));
                 }
                 return fields;
             });
@@ -129,13 +174,15 @@ function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
 
     function render(game) {
         if (tableDisplay) return;
+        if (speakerDialog.open) speakerDialog.close();
         const inAction = game.phase === 'Action';
         const checkpoint = currentUndo(game);
         panel.hidden = !inAction && !(game.phase === 'Status' && checkpoint);
-        controls.hidden = !inAction;
-        corrections.hidden = !inAction;
-        undo.disabled = !checkpoint;
-        undo.textContent = checkpoint ? 'Undo ' + checkpoint.label : 'Undo';
+        const waiting = Boolean(game.secondaryWait);
+        controls.hidden = !inAction || waiting;
+        corrections.hidden = !inAction || waiting;
+        undo.disabled = !waiting && !checkpoint;
+        undo.textContent = waiting ? 'Resume active turn' : checkpoint ? 'Undo ' + checkpoint.label : 'Undo';
         if (!inAction) {
             if (game.phase !== 'Status') corrections.open = false;
             byId('action-initiative-order').replaceChildren();
@@ -149,21 +196,48 @@ function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
         renderCorrections(game, order, active);
     }
 
+    function finishTurn(passing) {
+        const game = getGame();
+        if (game.phase !== 'Action' || game.secondaryWait) return;
+        const pending = pendingSecondaries();
+        if (pending.length) {
+            clocks.checkpoint(game);
+            game.secondaryWait = {pending, passing};
+            publish();
+            return;
+        }
+        advance(game, passing);
+    }
+
+    function updateWait(pending) {
+        const game = getGame();
+        const wait = game.secondaryWait;
+        if (!wait || game.phase !== 'Action') return;
+        if (!pending.length && game.clock.since !== null) return advance(game, wait.passing);
+        if (pending.length === wait.pending.length && pending.every(seat => wait.pending.includes(seat))) return;
+        clocks.checkpoint(game);
+        wait.pending = pending;
+        publish();
+    }
+
+    function resumeTurn() {
+        const game = getGame();
+        if (!game.secondaryWait) return;
+        clocks.checkpoint(game);
+        delete game.secondaryWait;
+        publish();
+    }
+
+    function advance(game, passing) {
+        const [active, next] = actionTurn(game, strategy.initiativeOrder(game));
+        if (active === undefined) return;
+        if (passing) recordPass(game, active, true, true);
+        else change(game, 'end turn', {activeSeat: next ?? active, actionTurnNumber: (game.actionTurnNumber ?? 1) + 1}, active);
+    }
+
     if (!tableDisplay) {
-        endTurn.addEventListener('click', () => {
-            const game = getGame();
-            if (game.phase !== 'Action') return;
-            const [active, next] = actionTurn(game, strategy.initiativeOrder(game));
-            if (active !== undefined) {
-                change(game, 'end turn', {activeSeat: next ?? active, actionTurnNumber: (game.actionTurnNumber ?? 1) + 1});
-            }
-        });
-        pass.addEventListener('click', () => {
-            const game = getGame();
-            if (game.phase !== 'Action') return;
-            const [active] = actionTurn(game, strategy.initiativeOrder(game));
-            if (active !== undefined) recordPass(game, active, true, true);
-        });
+        endTurn.addEventListener('click', () => finishTurn(false));
+        pass.addEventListener('click', () => finishTurn(true));
         activeSelect.addEventListener('change', () => {
             const game = getGame();
             if (game.phase !== 'Action' || activeSelect.value === '') return;
@@ -172,10 +246,16 @@ function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
         });
         undo.addEventListener('click', () => {
             const game = getGame();
+            if (game.secondaryWait) return resumeTurn();
             const checkpoint = currentUndo(game);
             if ((game.phase !== 'Action' && game.phase !== 'Status') || !checkpoint) return;
             for (const field of actionFields) {
-                if (Object.hasOwn(checkpoint.previous, field)) game[field] = checkpoint.previous[field];
+                if (!Object.hasOwn(checkpoint.previous, field)) continue;
+                if (checkpoint.previous[field] === null && (field === 'actionTiming' || field === 'speakerBeforePolitics')) {
+                    delete game[field];
+                } else {
+                    game[field] = checkpoint.previous[field];
+                }
             }
             if (checkpoint.turnMs !== undefined) clocks.resetTurn(game, checkpoint.turnMs);
             delete game.actionUndo;
@@ -184,5 +264,5 @@ function createActionPhase({strategy, tableDisplay, getGame, publish, clocks}) {
         });
     }
 
-    return {render};
+    return {render, finishTurn, recordCard, updateWait, resumeTurn};
 }

@@ -6,33 +6,45 @@
     <title>Extracomputer</title>
     <link rel="icon" href="ti4/img/icon.png">
     <link rel="stylesheet" href="ti4/tistyle.css">
-    <link rel="stylesheet" href="rebuild/style.css?v=laws">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Aldrich|Audiowide">
+    <link rel="stylesheet" href="rebuild/style.css?v=starting-objectives">
     <script defer src="ti4/ti4.js"></script>
     <script defer src="ti4/map-planets.js"></script>
     <script defer src="rebuild/tidraft.js"></script>
     <script defer src="rebuild/map-systems.js"></script>
     <script defer src="rebuild/map.js"></script>
     <script defer src="rebuild/clocks.js"></script>
-    <script defer src="rebuild/strategy.js?v=agenda"></script>
-    <script defer src="rebuild/action.js?v=clocks"></script>
+    <script defer src="rebuild/strategy.js?v=politics-play"></script>
+    <script defer src="rebuild/action.js?v=politics-play"></script>
     <script defer src="ti4/public-objectives.js"></script>
-    <script defer src="rebuild/scoring.js?v=agenda"></script>
+    <script defer src="rebuild/scoring.js?v=starting-objectives"></script>
+    <script defer src="ti4/scoring-data.js"></script>
     <script defer src="ti4/agenda-data.js"></script>
     <script defer src="rebuild/laws.js"></script>
     <script defer src="rebuild/agenda.js?v=laws"></script>
-    <script defer src="rebuild/status.js?v=agenda"></script>
-    <script defer src="rebuild/save.js?v=agenda"></script>
-    <script defer src="rebuild/game.js?v=agenda"></script>
+    <script defer src="rebuild/status.js?v=politics-play"></script>
+    <script defer src="rebuild/expedition.js"></script>
+    <script defer src="rebuild/results.js?v=sheets"></script>
+    <script defer src="rebuild/save.js?v=politics-play"></script>
+    <script defer src="rebuild/game.js?v=starting-objectives"></script>
 </head>
 <body class="rebuild">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="secret-symbol" viewBox="0 0 32 32">
+            <path fill="currentColor" stroke="none" d="M3 8A16 16 0 0 1 30 9H16L29 24A16 16 0 0 1 2 23H16Z M1 11h6l9 9H1ZM31 21h-6l-9-9h15Z"/>
+        </symbol>
+    </svg>
     <header id="operator-header" class="clNavBar rebuild-header" hidden>
         <h1>Extracomputer</h1>
-        <div class="save-controls">
-            <button id="download-save" type="button">Download save</button>
-            <button id="restore-save" type="button">Restore save</button>
-            <input id="save-file" type="file" accept=".json,application/json" hidden>
-        </div>
+        <details id="game-menu">
+            <summary>Game</summary>
+            <div class="save-controls">
+                <button id="show-game-history" type="button">Game History</button>
+                <button id="download-save" type="button">Download save</button>
+                <button id="restore-save" type="button">Restore save</button>
+                <button id="new-game" type="button" hidden>New game</button>
+                <input id="save-file" type="file" accept=".json,application/json" hidden>
+            </div>
+        </details>
         <a id="open-display" href="?view=table" target="extracomputer-table">Open Table Display</a>
     </header>
     <main>
@@ -69,6 +81,9 @@
                 <label><input id="prophecy-of-kings" type="checkbox" checked> Prophecy of Kings</label>
                 <label><input id="thunders-edge" type="checkbox" checked> Thunder’s Edge</label>
             </fieldset>
+            <label id="galactic-event-control">Galactic Event (optional)
+                <input id="galactic-event" type="text">
+            </label>
             <details id="preview-map" class="draft-map" hidden>
                 <summary>Review map</summary>
                 <div class="map-content"></div>
@@ -84,14 +99,25 @@
                 <span id="round"></span>
                 <h2 id="phase" tabindex="-1"></h2>
                 <span id="target"></span>
+                <p id="galactic-event-display" hidden></p>
                 <div id="clocks" hidden>
-                    <span>Turn <time id="turn-clock">00:00:00</time></span>
+                    <span id="turn-time" aria-live="off">Turn <time id="turn-clock">00:00:00</time></span>
                     <span>Game <time id="game-clock">00:00:00</time></span>
                     <strong id="clocks-paused" hidden>Paused</strong>
                     <button id="toggle-clocks" type="button" hidden>Pause</button>
+                    <button id="open-game-map" type="button" aria-controls="game-map" hidden>Map</button>
+                    <button id="show-expedition" type="button" aria-haspopup="dialog" hidden>Expedition</button>
                     <button id="show-laws" type="button" aria-haspopup="dialog" hidden>Laws &amp; agendas</button>
                 </div>
+                <div id="law-summary" hidden>
+                    <strong>Active laws</strong>
+                    <ul></ul>
+                </div>
             </header>
+            <div class="winner-prompt">
+                <p id="winner-target-status" role="status"></p>
+                <button id="confirm-game-result" type="button" hidden>Confirm winner</button>
+            </div>
             <div id="phase-cues" class="phase-cues" aria-live="polite" hidden>
                 <div id="current-cue">
                     <img class="cue-emblem" alt="" hidden>
@@ -109,6 +135,7 @@
                     </div>
                 </div>
                 <p id="strategy-complete" hidden>Strategy picks complete</p>
+                <ol id="strategy-initiative" aria-label="Action initiative" hidden></ol>
             </div>
             <section id="agenda-panel" aria-labelledby="agenda-heading" hidden>
                 <h3 id="agenda-heading"></h3>
@@ -121,12 +148,15 @@
                         </label>
                         <datalist id="agenda-catalog"></datalist>
                         <label>Voting options
-                            <select id="agenda-mode">
+                            <select id="agenda-mode" required>
                                 <option value="ForAgainst">For / Against</option>
                                 <option value="ElectPlayer">Elect a faction</option>
                                 <option value="ElectStrategy">Elect a strategy card</option>
-                                <option value="ElectLaw" disabled>Elect an active law</option>
+                                <option value="ElectLaw">Elect an active law</option>
+                                <option value="ElectPlanet">Elect a planet</option>
+                                <option value="ElectObj">Elect a scored secret objective</option>
                                 <option value="custom">Custom outcomes</option>
+                                <option value="" hidden>Choose the announced voting options</option>
                             </select>
                         </label>
                         <label hidden>Outcomes, one per line
@@ -134,6 +164,7 @@
                         </label>
                         <button type="submit" id="start-vote">Start voting</button>
                         <button type="button" id="finish-agenda" hidden></button>
+                        <p id="agenda-draw-message" role="status" hidden></p>
                     </form>
                     <form id="agenda-ballot" hidden>
                         <label><span id="ballot-label"></span>
@@ -158,9 +189,6 @@
                     </section>
                 </div>
             </section>
-            <div id="phase-speaker-control" class="phase-speaker-control" hidden>
-                <label>Speaker <select id="phase-speaker"></select></label>
-            </div>
             <section id="strategy-controls" aria-labelledby="strategy-cards-heading" hidden>
                 <h3 id="strategy-cards-heading">Pick a strategy card</h3>
                 <div id="strategy-picker" class="strategy-picker"></div>
@@ -169,7 +197,7 @@
                 <h2 id="politics-title">Politics</h2>
                 <p>Who should be Speaker?</p>
                 <div id="speaker-choices" class="strategy-picker"></div>
-                <form method="dialog"><button>Decide later</button></form>
+                <form method="dialog"><button>Cancel</button></form>
             </dialog>
             <details id="strategy-corrections" class="strategy-corrections" hidden>
                 <summary>Correct strategy picks</summary>
@@ -188,14 +216,21 @@
             <div id="action-panel" class="action-panel" hidden>
                 <div id="action-controls" class="action-controls" hidden>
                     <button id="end-action-turn" type="button">End turn</button>
-                    <button id="pass-action-turn" type="button">Pass</button>
                     <div id="action-card-controls" class="action-controls"></div>
+                    <button id="pass-action-turn" type="button">Pass</button>
                 </div>
                 <button id="undo-action" type="button">Undo</button>
                 <details id="action-corrections" class="strategy-corrections" hidden>
                     <summary>Correct Action Phase</summary>
                     <label class="action-active-control">Active faction <select id="action-active-seat"></select></label>
                     <ol id="action-initiative-order" class="initiative-order" aria-label="Action initiative and passes"></ol>
+                </details>
+            </div>
+            <div id="phase-speaker-control" class="phase-speaker-control" hidden>
+                <span>Speaker <strong id="phase-speaker-name"></strong></span>
+                <details id="phase-speaker-edit">
+                    <summary>Edit Speaker</summary>
+                    <label>Choose Speaker <select id="phase-speaker"></select></label>
                 </details>
             </div>
             <label class="custodians-control" hidden>
@@ -219,14 +254,106 @@
                     <button id="advance-phase" type="button" hidden></button>
                 </div>
             </section>
+            <ol id="strategy-board" aria-label="Strategy cards and trade goods" hidden></ol>
             <ol id="seats" aria-label="Seats in clockwise order"></ol>
             <details id="game-map" class="draft-map" hidden>
                 <summary>Map</summary>
                 <div class="map-content"></div>
             </details>
         </section>
-        <button id="new-game" type="button" hidden>New game</button>
+        <section id="winner-splash" aria-labelledby="winner-title" hidden>
+            <div class="winner-summary">
+                <div class="winner-frame"><img id="winner-portrait" alt=""></div>
+                <div>
+                    <h2 id="winner-title" tabindex="-1"></h2>
+                    <p id="winner-time"></p>
+                    <ol id="final-standings" aria-label="Final standings"></ol>
+                </div>
+            </div>
+            <div class="score-tools">
+                <button id="download-winner-image" type="button">Download winner image</button>
+                <button id="correct-saved-result" type="button">Correct result</button>
+                <button id="back-to-game" type="button">Back to current game</button>
+            </div>
+            <details id="result-stats">
+                <summary>Game statistics</summary>
+                <div id="result-faction-stats"></div>
+            </details>
+        </section>
     </main>
+    <dialog id="winner-dialog" class="score-dialog" aria-labelledby="winner-dialog-title">
+        <h2 id="winner-dialog-title">Confirm winner</h2>
+        <form id="winner-form">
+            <label>Winner <select id="winner-seat" required></select></label>
+            <button type="submit">Finish game</button>
+            <button type="button" class="cancel-score">Cancel</button>
+        </form>
+    </dialog>
+    <dialog id="game-history" class="score-dialog" aria-labelledby="game-history-title">
+        <h2 id="game-history-title">Game History</h2>
+        <p id="empty-game-history" hidden>No completed games.</p>
+        <ul id="game-history-list"></ul>
+        <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <dialog id="correct-result" class="score-dialog" aria-labelledby="correct-result-title">
+        <h2 id="correct-result-title">Correct result</h2>
+        <form id="correct-result-form">
+            <label>Winner <select id="correct-winner" required></select></label>
+            <div id="correct-vp"></div>
+            <button type="submit">Save changes</button>
+            <button type="button" class="cancel-score">Cancel</button>
+        </form>
+    </dialog>
+    <!-- Save order follows the expedition costs in the Thunder’s Edge rulebook. -->
+    <template id="expedition-costs">
+        <svg data-cost="Spend 5 resources" viewBox="0 0 48 48">
+            <path d="M5 15 17 6l12 2 12 9 2 14-13 10-16-2L5 29Z"/>
+            <text x="24" y="33">5</text>
+        </svg>
+        <svg data-cost="Discard 2 action cards" viewBox="0 0 48 48">
+            <text x="9" y="33">2</text>
+            <path d="M43 18 32 12l-10 6v12l10 6 11-6v-6h-9m1-4-6 4 6 4"/>
+        </svg>
+        <svg data-cost="Spend 5 influence" viewBox="0 0 48 48">
+            <path d="M24 3 42 13v22L24 45 6 35V13Z"/>
+            <text x="24" y="33">5</text>
+        </svg>
+        <svg data-cost="Discard 1 unscored secret objective" viewBox="0 0 48 48">
+            <text x="10" y="33">1</text>
+            <use href="#secret-symbol" x="18" y="9" width="30" height="30"/>
+        </svg>
+        <svg data-cost="Exhaust 1 technology specialty planet" viewBox="0 0 48 48">
+            <g stroke="#7cd7a2"><circle cx="8" cy="12" r="6"/><circle cx="16" cy="8" r="5"/><circle cx="17" cy="17" r="4"/></g>
+            <path stroke="#82caff" d="M26 20 36 3l3 5-4 7h8l3 5ZM40 9l3 5"/>
+            <path stroke="#ff7772" d="M12 29a8 8 0 1 0 7 9l-9-2 2-7ZM14 34l2-8 7 6Z"/>
+            <path stroke="#ffda72" d="M26 44 36 26l10 18Z"/><circle stroke="#ffda72" cx="36" cy="38" r="5"/>
+        </svg>
+        <svg data-cost="Spend 3 trade goods" viewBox="0 0 48 48">
+            <text x="9" y="33">3</text>
+            <image href="ti4/img/tg.png" x="25" y="11" width="15" height="15"/>
+            <image href="ti4/img/tg.png" x="18" y="23" width="15" height="15"/>
+            <image href="ti4/img/tg.png" x="32" y="23" width="15" height="15"/>
+        </svg>
+    </template>
+    <dialog id="expedition-dialog" class="score-dialog" aria-labelledby="expedition-title">
+        <h2 id="expedition-title">Thunder’s Edge expedition</h2>
+        <div id="expedition-claims" role="group" aria-label="Expedition costs"></div>
+        <label id="expedition-selection">
+            <strong id="expedition-cost"></strong>
+            <select id="expedition-owner"></select>
+            <span id="expedition-claimant" hidden></span>
+        </label>
+        <form id="breakthrough-form" hidden>
+            <label>Breakthrough from another source <select id="unlock-breakthrough" required></select></label>
+            <button type="submit">Record Breakthrough</button>
+        </form>
+        <p id="fracture-status" role="status"></p>
+        <div id="fracture-controls" hidden>
+            <button id="fracture-miss" type="button">The Fracture stays out</button>
+            <button id="fracture-enters" type="button">The Fracture entered play</button>
+        </div>
+        <form method="dialog"><button>Close</button></form>
+    </dialog>
     <dialog id="laws-dialog" class="score-dialog" aria-labelledby="laws-title">
         <header>
             <h2 id="laws-title">Active laws</h2>
@@ -264,14 +391,16 @@
                 <select id="score-kind">
                     <option value="public">Public objective</option>
                     <option value="secret">Scored and revealed secret</option>
+                    <option value="agenda">Agenda</option>
+                    <option value="relic">Relic</option>
+                    <option value="custodians">Custodians token</option>
                     <option value="other">Other VP</option>
                 </select>
             </label>
-            <label>Revealed objective <select id="score-public" required></select></label>
-            <label>Secret objective <input id="score-secret" type="text" required list="secret-catalog" autocomplete="off"></label>
-            <datalist id="secret-catalog"></datalist>
+            <label>Scoring option <select id="score-option" required></select></label>
             <label class="secret-confirm"><input id="score-revealed" type="checkbox" required> Scored and revealed to the table</label>
-            <label>Source name <input id="score-source" type="text" required placeholder="e.g. Custodians token"></label>
+            <label>Source name <input id="score-source" type="text" required placeholder="Name of award"></label>
+            <label hidden>Support from <select id="support-from" required disabled></select></label>
             <label>Victory points <input id="score-points" type="number" required min="1" value="1"></label>
             <p id="score-error" role="alert" hidden></p>
             <div class="score-buttons">
@@ -335,7 +464,10 @@
     </template>
     <template id="display-seat-template">
         <li class="display-seat">
-            <img class="faction-icon" alt="" hidden>
+            <span class="seat-emblem">
+                <img class="faction-icon" alt="" hidden>
+                <strong class="hero-unlocked" title="Hero unlocked" aria-label="Hero unlocked" hidden>Hero</strong>
+            </span>
             <div>
                 <div class="seat-heading">
                     <span class="seat-rank" hidden></span>
@@ -343,6 +475,7 @@
                     <strong class="seat-vp"></strong>
                 </div>
                 <div class="seat-details"></div>
+                <div class="score-marks" role="group" aria-label="Scoring breakdown"></div>
                 <div class="seat-cards" hidden></div>
             </div>
         </li>
