@@ -9,6 +9,8 @@ https://saturnnitrik.github.io/extracomputer/extracomputer
 
 [Run the rebuild with Docker Compose](docs/self-hosting.md) to let players scan a QR code, claim a seat, pick and play strategy cards, follow or decline secondaries, take turns, claim expedition slices, score VP and vote from their phones. Optional Web Push alerts cover Action and Agenda. The operator laptop keeps the save and must stay open for player input.
 
+The [self-hosted Game Archive](docs/self-hosting.md#game-archive) keeps completed games in SQLite. Use **Share recap** or **QR code** after victory to give the table a read-only link. Open **Game → Game Archive** to find past games or export the archive.
+
 ## Rebuild preview
 
 Open [rebuild.html](rebuild.html) in Chromium. Set up manually or paste a completed TIdraft link and select **Import draft**. The preview keeps drafted colors and suggests faction colors for the remaining seats. Review the seats and map and make any corrections. The Draft Result appears on the Table Display when you select **Start game**.
@@ -49,7 +51,11 @@ The browser saves the game automatically. Closing or reloading the operator tab 
 
 Use **Game** → **Download save** on the operator page to back up an unfinished game as a JSON file. Play can continue while you make the copy. On another laptop, open the rebuild and choose **Game** → **Restore save**. Check the round and phase before replacing an existing game. The restored clocks stay paused until you select **Resume**. The original Extracomputer and the rebuild use different save formats.
 
-When a faction reaches the VP target, select **Confirm winner** and record the table’s decision. The Table Display shows final standings and play time. Select **Download winner image** from the splash or reopen the result from **Game** → **Game History** to download it later. The operator can correct the winner and final VP from the saved result. Game statistics count completed Action turns, the Speaker recorded at the end of each round or game, and non-abstaining ballots. Older saves have timing and Speaker records from the point this tracking began.
+When a faction reaches the VP target, select **Confirm winner** and record the table’s decision. The Table Display opens the game recap on the winner and final standings. Use the arrows, Left and Right keys, Page Up and Page Down, or the page menu on either screen. The laptop and TV stay on the same page for the current result. Browsing older results on the laptop leaves the TV alone.
+
+The recap charts scores, strategy picks, card plays, Action turns, phase times, secondary decisions, votes and expedition progress. It ends with any [Galactic Awards](docs/game-recap.md) the table earned. Pages depend on the records available. Older games keep their existing statistics.
+
+Select **Download winner image** from the splash or reopen the result from **Game** → **Game History** to download it later. The operator can correct the winner and final VP from the saved result. Game statistics count completed Action turns, the Speaker recorded at the end of each round or game, and non-abstaining ballots. Older saves have timing and Speaker records from the point this tracking began.
 
 For offline play, open the local `rebuild.html` file or load the operator page over localhost or HTTPS before going offline. Plain HTTP on a network address needs the local server to be reachable for reloads. Each address has its own saved game. Importing a new TIdraft link needs a connection.
 

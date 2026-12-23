@@ -519,6 +519,21 @@ try {
             return image.currentSrc.endsWith('/' + ${JSON.stringify(file)}) && image.naturalWidth > 0;
         })()`;
         await waitFor(() => display.run(portraitLoaded('sheets/Arborec.webp')), 'winner portrait on TV');
+        const page = 'document.querySelector("#recap-pages select")';
+        await click('#recap-next');
+        await waitFor(() => display.run(page + '.selectedIndex === 1'), 'shared race chart');
+        assert.ok(await display.run('document.querySelectorAll(".recap-race polyline").length >= 4'));
+        await display.run('document.body.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowRight", bubbles:true}))');
+        await waitFor(() => operator.run(page + '.selectedIndex === 2'), 'TV navigation reflected on laptop');
+        const count = await display.run(page + '.length');
+        assert.ok(count >= 8);
+        for (let i = 2; i < count; i++) {
+            assert.ok(await display.run('document.querySelector("#recap-plot").childElementCount > 0'));
+            assert.ok(await display.run('document.querySelector("#winner-splash").getBoundingClientRect().bottom <= innerHeight'),
+                'TV page fits ' + await display.run(page + '.selectedOptions[0].text'));
+            await click('#recap-next');
+            await waitFor(() => display.run(page + '.selectedIndex === ' + ((i + 1) % count)), 'advance recap');
+        }
         const time = await display.run(duration);
         assert.match(time, /^2 rounds · \d{2}:\d{2}:\d{2} play time$/);
         assert.ok(!time.includes('00:00:00'));
@@ -1260,6 +1275,10 @@ try {
             await click('#game-history-list button');
             assert.match(await operator.run('document.querySelector("#winner-title").textContent'), /Federation of Sol wins/);
             assert.equal(await display.run('document.querySelector("#winner-splash").hidden'), true);
+            const shared = 'localStorage.getItem("extracomputer.rebuild.recap")';
+            const before = await operator.run(shared);
+            await click('#recap-next');
+            assert.equal(await operator.run(shared), before, 'browsing Game History stays local');
             await click('#back-to-game');
             assert.equal(await operator.run('document.querySelector("#setup").hidden'), false);
         }

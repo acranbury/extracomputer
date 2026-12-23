@@ -1,6 +1,6 @@
 'use strict';
 
-function createPlayerRoom({getGame, factions, strategy, action, agenda, scoring, expedition}) {
+function createPlayerRoom({getGame, factions, strategy, action, agenda, scoring, expedition, storeGame}) {
     const secondaries = document.createElement('div');
     secondaries.id = 'secondary-summary';
     secondaries.setAttribute('role', 'status');
@@ -88,6 +88,7 @@ function createPlayerRoom({getGame, factions, strategy, action, agenda, scoring,
         ws.onmessage = event => {
             if (socket !== ws) return;
             const msg = JSON.parse(event.data);
+            if (msg.archiveSession) window.archiveSignIn?.(msg.archiveSession);
             if (msg.resume) {
                 sessionStorage.setItem(session, msg.resume);
                 find('section').hidden = false;
@@ -105,7 +106,24 @@ function createPlayerRoom({getGame, factions, strategy, action, agenda, scoring,
             if (msg.secondaries && view && msg.revision === view.revision) {
                 taken = msg.taken;
                 pending.clear();
-                for (const item of msg.pending) pending.set(item.card, item.seats);
+                const game = getGame();
+                const round = recapRound(game);
+                let changed = false;
+                for (const item of msg.pending) {
+                    pending.set(item.card, item.seats);
+                    const play = round?.plays.find(p => p.card === item.card && p.turn === game.actionTurnNumber);
+                    if (!play || !item.replies) continue;
+                    const replies = item.replies.map(([seat, answer]) => {
+                        const follow = answer === 'Follow';
+                        return play.replies.find(r => r.seat === seat && r.follow === follow) ??
+                            {seat, follow, ms: Math.max(0, recapTime(game) - play.at)};
+                    });
+                    if (replies.length !== play.replies.length || replies.some((r, i) => r !== play.replies[i])) {
+                        play.replies = replies;
+                        changed = true;
+                    }
+                }
+                if (changed) storeGame(game);
                 secondaries.hidden = !msg.secondaries.length;
                 secondaries.replaceChildren(...msg.secondaries.map(({name, lines}) => {
                     const row = document.createElement('p');

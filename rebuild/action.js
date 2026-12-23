@@ -31,17 +31,25 @@ function createActionPhase({factions, strategy, tableDisplay, getGame, publish, 
         return game.actionUndo?.round === game.round ? game.actionUndo : null;
     }
 
-    function change(game, label, changes, completedSeat) {
+    function change(game, label, changes, completedSeat, plays) {
         // A checkpoint contains only the fields changed by this operation.
         // Map and later Status records can change independently.
         const previous = Object.fromEntries(Object.keys(changes).map(field => [field, game[field] ?? null]));
+        recordPhase(game);
+        const round = recapRound(game);
+        const solo = game.passedSeats?.length === game.seats.length - 1;
         Object.assign(game, changes);
         game.actionUndo = {label, round: game.round, previous};
+        if (plays) {
+            game.actionUndo.plays = round.plays;
+            round.plays = plays;
+        }
         if (Object.hasOwn(changes, 'activeSeat')) {
             game.actionUndo.turnMs = clocks.resetTurn(game);
             delete game.secondaryWait;
         }
         if (completedSeat !== undefined) {
+            round.turns.push({seat: completedSeat, ms: game.actionUndo.turnMs, solo});
             const timing = game.actionTiming ?? game.seats.map(() => ({turns: 0, ms: 0}));
             previous.actionTiming = game.actionTiming ?? null;
             game.actionTiming = timing.map((seat, index) => index === completedSeat ?
@@ -93,7 +101,10 @@ function createActionPhase({factions, strategy, tableDisplay, getGame, publish, 
         if (played.includes(number) === marked) return;
         const playedCards = marked ? [...played, number] : played.filter(card => card !== number);
         function commit(changes) {
-            change(game, 'card change', {playedCards, ...changes});
+            const plays = (recapRound(game)?.plays ?? []).filter(play => play.card !== number);
+            const {seat} = game.strategyPicks.find(pick => pick.card === number);
+            if (marked) plays.push({card: number, seat, at: recapTime(game), turn: game.actionTurnNumber ?? 1, replies: []});
+            change(game, 'card change', {playedCards, ...changes}, undefined, plays);
             if (control) byId(control.id).focus();
         }
 
@@ -249,6 +260,9 @@ function createActionPhase({factions, strategy, tableDisplay, getGame, publish, 
             if (game.secondaryWait) return resumeTurn();
             const checkpoint = currentUndo(game);
             if ((game.phase !== 'Action' && game.phase !== 'Status') || !checkpoint) return;
+            const round = recapRound(game);
+            if (round && checkpoint.plays) round.plays = checkpoint.plays;
+            if (round && Object.hasOwn(checkpoint.previous, 'actionTiming')) round.turns.pop();
             for (const field of actionFields) {
                 if (!Object.hasOwn(checkpoint.previous, field)) continue;
                 if (checkpoint.previous[field] === null && (field === 'actionTiming' || field === 'speakerBeforePolitics')) {

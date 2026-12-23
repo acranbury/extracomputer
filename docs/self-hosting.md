@@ -12,11 +12,24 @@ docker compose up -d --build
 docker compose logs --tail=30
 ```
 
-The first command refuses to overwrite an existing file. See [.env.example](../.env.example) for all settings. Re-run `docker compose up -d --build` after changes. Use `docker compose down` to stop the service and retain the push keys.
+The first command refuses to overwrite an existing file. See [.env.example](../.env.example) for all settings. Re-run `docker compose up -d --build` after changes. Use `docker compose down` to stop the service and retain the archived games and push keys.
 
 - For a proxy on another machine, set `BIND_ADDRESS` to the Docker host's private interface address and use that address as the upstream. Restrict access to that port to your proxy. A proxy container on the same Docker network can use `http://extracomputer:3000`.
 - To enable turn alerts, set `PUSH_CONTACT=mailto:you@example.org` with your own contact address. The server creates VAPID keys in the named volume mounted at `/data`. Preserve the volume when upgrading. Web Push requires outbound HTTPS to browser push services.
 - The operator key controls who can open or replace the single room. Treat the QR code and link as private invitations. Anyone with the link can see the player view and take an available seat. The static site is public unless you limit access at your proxy.
+
+## Game Archive
+
+The self-hosted rebuild stores completed games in SQLite at `/data/games.sqlite` in the existing `push-keys` volume. Rebuild the container with `docker compose up -d --build` to enable the archive. Keep the same public hostname and volume so old links keep working. Removing the volume with `docker compose down -v` deletes the archive and push keys.
+
+1. Opening a player room also signs that tab into the archive. Without a room, use **Game → Game Archive** and sign in with the operator key. Sessions last up to 24 hours or until the server restarts.
+2. Confirm the winner. The operator page saves locally first and uploads the result automatically when signed in. If offline, reopen the same browser profile at the same address to finish syncing. Check for **Archived** before clearing browser data. Use **Sync now** to retry. For older games, open **Game History** and choose **Save to archive** or **Sign in to archive**.
+3. **Share recap** copies the unlisted link. **QR code** displays it on the laptop and the Table Display for the current game. Anyone with the link can see the player names, scoring history, votes, timing, secondary decisions and awards. Their navigation is independent. Share links only with people you want to have this information.
+4. On another operator laptop, open **Game → Game Archive**. **View recap** opens the reader. Selecting the dated winner loads the result into local Game History for corrections. Corrections preserve the link. If a second operator has changed the result, review the server copy before replacing local changes.
+
+**Download result** saves one completed game as JSON. **Download archive** exports all server records including their link identifiers. These files are for data export. **Restore save** accepts unfinished games only. For disaster recovery, stop the container and back up the whole volume. Restore that volume under the same hostname to restore the links.
+
+The reader needs only `/games/*`, `/ti4/*` and `/rebuild/*` on the same origin. If using a proxy to restrict operator access, keep those paths accessible to recipients. Keep `/api/archive*` available to operators. The server requires an operator session for archive listing, exports and writes. Direct file and static-site builds keep local Game History and result downloads without the server archive.
 
 ## Reverse proxy
 
@@ -79,4 +92,6 @@ Use a disposable server and a Chromium debugging profile. This test replaces any
 
 ```sh
 node tests/room-browser.mjs 9222 http://127.0.0.1:4080
+# Adds a demo result to the disposable server
+node tests/archive-browser.mjs 9222 http://127.0.0.1:4080
 ```

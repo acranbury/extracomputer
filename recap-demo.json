@@ -1,0 +1,3574 @@
+{
+  "format": "extracomputer-rebuild",
+  "version": 1,
+  "game": {
+    "seats": [
+      {
+        "faction": "Sol",
+        "name": "Ada",
+        "color": "blue"
+      },
+      {
+        "faction": "Hacan",
+        "name": "Leo",
+        "color": "yellow"
+      },
+      {
+        "faction": "Argent",
+        "name": "Maya",
+        "color": "orange"
+      },
+      {
+        "faction": "Arborec",
+        "name": "Kai",
+        "color": "green"
+      },
+      {
+        "faction": "Jol",
+        "name": "Iris",
+        "color": "purple"
+      },
+      {
+        "faction": "Nekro",
+        "name": "Sam",
+        "color": "red"
+      }
+    ],
+    "objectives": [
+      {
+        "name": "Expand Borders",
+        "points": 1
+      },
+      {
+        "name": "Amass Wealth",
+        "points": 1
+      },
+      {
+        "name": "Build Defenses",
+        "points": 1
+      },
+      {
+        "name": "Develop Weaponry",
+        "points": 1
+      },
+      {
+        "name": "Corner the Market",
+        "points": 1
+      },
+      {
+        "name": "Command an Armada",
+        "points": 2
+      },
+      {
+        "name": "Conquer the Weak",
+        "points": 2
+      }
+    ],
+    "round": 6,
+    "phase": "Status",
+    "vpTarget": 10,
+    "expansions": {
+      "prophecyOfKings": true,
+      "thundersEdge": true
+    },
+    "speaker": 0,
+    "roundSpeakers": [
+      2,
+      3,
+      5,
+      1,
+      4
+    ],
+    "custodiansRemoved": true,
+    "expedition": {
+      "claims": [
+        3,
+        2,
+        0,
+        4,
+        5,
+        1
+      ],
+      "unlocked": [
+        1,
+        2,
+        4,
+        3,
+        0,
+        5
+      ],
+      "claimOrder": [
+        5,
+        1,
+        3,
+        0,
+        2,
+        4
+      ],
+      "pendingRolls": [],
+      "fracture": true
+    },
+    "scores": [
+      {
+        "round": 1,
+        "phase": "Status",
+        "seat": 0,
+        "kind": "public",
+        "source": "Expand Borders",
+        "points": 1,
+        "at": 3603000
+      },
+      {
+        "round": 1,
+        "phase": "Status",
+        "seat": 1,
+        "kind": "public",
+        "source": "Amass Wealth",
+        "points": 1,
+        "at": 3646000
+      },
+      {
+        "round": 1,
+        "phase": "Status",
+        "seat": 2,
+        "kind": "public",
+        "source": "Expand Borders",
+        "points": 1,
+        "at": 3689000
+      },
+      {
+        "round": 1,
+        "phase": "Status",
+        "seat": 4,
+        "kind": "public",
+        "source": "Amass Wealth",
+        "points": 1,
+        "at": 3732000
+      },
+      {
+        "round": 2,
+        "phase": "Action",
+        "seat": 1,
+        "kind": "other",
+        "source": "Custodians token",
+        "points": 1,
+        "at": 4380000
+      },
+      {
+        "round": 2,
+        "phase": "Action",
+        "seat": 1,
+        "kind": "other",
+        "source": "Imperial",
+        "points": 1,
+        "at": 6614000
+      },
+      {
+        "round": 2,
+        "phase": "Status",
+        "seat": 1,
+        "kind": "public",
+        "source": "Expand Borders",
+        "points": 1,
+        "at": 7759000
+      },
+      {
+        "round": 2,
+        "phase": "Status",
+        "seat": 2,
+        "kind": "public",
+        "source": "Build Defenses",
+        "points": 1,
+        "at": 7802000
+      },
+      {
+        "round": 2,
+        "phase": "Status",
+        "seat": 3,
+        "kind": "public",
+        "source": "Expand Borders",
+        "points": 1,
+        "at": 7845000
+      },
+      {
+        "round": 2,
+        "phase": "Status",
+        "seat": 4,
+        "kind": "public",
+        "source": "Build Defenses",
+        "points": 1,
+        "at": 7888000
+      },
+      {
+        "round": 2,
+        "phase": "Status",
+        "seat": 5,
+        "kind": "public",
+        "source": "Amass Wealth",
+        "points": 1,
+        "at": 7931000
+      },
+      {
+        "round": 3,
+        "phase": "Action",
+        "seat": 1,
+        "kind": "other",
+        "source": "Imperial",
+        "points": 1,
+        "at": 10285000
+      },
+      {
+        "round": 3,
+        "phase": "Status",
+        "seat": 1,
+        "kind": "public",
+        "source": "Build Defenses",
+        "points": 1,
+        "at": 12924000
+      },
+      {
+        "round": 3,
+        "phase": "Status",
+        "seat": 2,
+        "kind": "public",
+        "source": "Develop Weaponry",
+        "points": 1,
+        "at": 12967000
+      },
+      {
+        "round": 3,
+        "phase": "Status",
+        "seat": 2,
+        "kind": "secret",
+        "source": "Adapt New Strategies",
+        "points": 1,
+        "at": 13010000
+      },
+      {
+        "round": 3,
+        "phase": "Status",
+        "seat": 3,
+        "kind": "public",
+        "source": "Amass Wealth",
+        "points": 1,
+        "at": 13053000
+      },
+      {
+        "round": 3,
+        "phase": "Status",
+        "seat": 4,
+        "kind": "public",
+        "source": "Develop Weaponry",
+        "points": 1,
+        "at": 13096000
+      },
+      {
+        "round": 3,
+        "phase": "Status",
+        "seat": 5,
+        "kind": "public",
+        "source": "Expand Borders",
+        "points": 1,
+        "at": 13139000
+      },
+      {
+        "round": 3,
+        "phase": "Status",
+        "seat": 5,
+        "kind": "secret",
+        "source": "Control the Region",
+        "points": 1,
+        "at": 13182000
+      },
+      {
+        "round": 4,
+        "phase": "Status",
+        "seat": 0,
+        "kind": "public",
+        "source": "Develop Weaponry",
+        "points": 1,
+        "at": 19558000
+      },
+      {
+        "round": 4,
+        "phase": "Status",
+        "seat": 0,
+        "kind": "secret",
+        "source": "Become the Gatekeeper",
+        "points": 1,
+        "at": 19601000
+      },
+      {
+        "round": 4,
+        "phase": "Status",
+        "seat": 1,
+        "kind": "public",
+        "source": "Corner the Market",
+        "points": 1,
+        "at": 19644000
+      },
+      {
+        "round": 4,
+        "phase": "Status",
+        "seat": 2,
+        "kind": "public",
+        "source": "Corner the Market",
+        "points": 1,
+        "at": 19687000
+      },
+      {
+        "round": 4,
+        "phase": "Status",
+        "seat": 3,
+        "kind": "public",
+        "source": "Build Defenses",
+        "points": 1,
+        "at": 19730000
+      },
+      {
+        "round": 4,
+        "phase": "Status",
+        "seat": 3,
+        "kind": "secret",
+        "source": "Make an Example of Their World",
+        "points": 1,
+        "at": 19773000
+      },
+      {
+        "round": 4,
+        "phase": "Status",
+        "seat": 4,
+        "kind": "public",
+        "source": "Expand Borders",
+        "points": 1,
+        "at": 19816000
+      },
+      {
+        "round": 4,
+        "phase": "Status",
+        "seat": 5,
+        "kind": "public",
+        "source": "Develop Weaponry",
+        "points": 1,
+        "at": 19859000
+      },
+      {
+        "round": 5,
+        "phase": "Action",
+        "seat": 0,
+        "kind": "other",
+        "source": "Imperial",
+        "points": 1,
+        "at": 22004000
+      },
+      {
+        "round": 5,
+        "phase": "Status",
+        "seat": 0,
+        "kind": "public",
+        "source": "Command an Armada",
+        "points": 2,
+        "at": 25212000
+      },
+      {
+        "round": 5,
+        "phase": "Status",
+        "seat": 1,
+        "kind": "secret",
+        "source": "Occupy the Seat of the Empire",
+        "points": 1,
+        "at": 25255000
+      },
+      {
+        "round": 5,
+        "phase": "Status",
+        "seat": 2,
+        "kind": "public",
+        "source": "Amass Wealth",
+        "points": 1,
+        "at": 25298000
+      },
+      {
+        "round": 5,
+        "phase": "Status",
+        "seat": 3,
+        "kind": "public",
+        "source": "Develop Weaponry",
+        "points": 1,
+        "at": 25341000
+      },
+      {
+        "round": 5,
+        "phase": "Status",
+        "seat": 4,
+        "kind": "public",
+        "source": "Command an Armada",
+        "points": 2,
+        "at": 25384000
+      },
+      {
+        "round": 5,
+        "phase": "Status",
+        "seat": 5,
+        "kind": "public",
+        "source": "Build Defenses",
+        "points": 1,
+        "at": 25427000
+      },
+      {
+        "round": 6,
+        "phase": "Action",
+        "seat": 0,
+        "kind": "other",
+        "source": "Imperial",
+        "points": 1,
+        "at": 28870000
+      },
+      {
+        "round": 6,
+        "phase": "Status",
+        "seat": 5,
+        "kind": "public",
+        "source": "Command an Armada",
+        "points": 2,
+        "at": 30874000
+      },
+      {
+        "round": 6,
+        "phase": "Status",
+        "seat": 3,
+        "kind": "public",
+        "source": "Corner the Market",
+        "points": 1,
+        "at": 30917000
+      },
+      {
+        "round": 6,
+        "phase": "Status",
+        "seat": 4,
+        "kind": "secret",
+        "source": "Cut Supply Lines",
+        "points": 1,
+        "at": 30960000
+      },
+      {
+        "round": 6,
+        "phase": "Status",
+        "seat": 2,
+        "kind": "public",
+        "source": "Command an Armada",
+        "points": 2,
+        "at": 31003000
+      },
+      {
+        "round": 6,
+        "phase": "Status",
+        "seat": 1,
+        "kind": "public",
+        "source": "Develop Weaponry",
+        "points": 1,
+        "at": 31046000
+      },
+      {
+        "round": 6,
+        "phase": "Status",
+        "seat": 0,
+        "kind": "public",
+        "source": "Conquer the Weak",
+        "points": 2,
+        "at": 31089000
+      },
+      {
+        "round": 6,
+        "phase": "Status",
+        "seat": 0,
+        "kind": "secret",
+        "source": "Foster Cohesion",
+        "points": 1,
+        "at": 31132000
+      }
+    ],
+    "agendas": [
+      {
+        "round": 2,
+        "speaker": 3,
+        "name": "Publicize Weapon Schematics",
+        "outcomes": [
+          "For",
+          "Against"
+        ],
+        "ballots": [
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 7,
+            "outcome": "Against"
+          },
+          {
+            "votes": 7,
+            "outcome": "For"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 3,
+            "outcome": "For"
+          },
+          null
+        ],
+        "ruling": {
+          "outcome": "For",
+          "tieBreak": false
+        }
+      },
+      {
+        "round": 2,
+        "speaker": 3,
+        "name": "Ministerial Control",
+        "outcomes": [
+          "For",
+          "Against"
+        ],
+        "ballots": [
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 7,
+            "outcome": "Against"
+          },
+          {
+            "votes": 8,
+            "outcome": "For"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 6,
+            "outcome": "Against"
+          },
+          null
+        ],
+        "ruling": {
+          "outcome": "For",
+          "tieBreak": false
+        }
+      },
+      {
+        "round": 3,
+        "speaker": 5,
+        "name": "Shared Research",
+        "outcomes": [
+          "For",
+          "Against"
+        ],
+        "ballots": [
+          {
+            "votes": 9,
+            "outcome": "For"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 3,
+            "outcome": "For"
+          },
+          null,
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 7,
+            "outcome": "Against"
+          }
+        ],
+        "ruling": {
+          "outcome": "For",
+          "tieBreak": false
+        }
+      },
+      {
+        "round": 3,
+        "speaker": 5,
+        "name": "Fleet Regulations",
+        "outcomes": [
+          "For",
+          "Against"
+        ],
+        "ballots": [
+          {
+            "votes": 7,
+            "outcome": "For"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 6,
+            "outcome": "Against"
+          },
+          null,
+          {
+            "votes": 3,
+            "outcome": "Against"
+          },
+          {
+            "votes": 7,
+            "outcome": "Against"
+          }
+        ],
+        "ruling": {
+          "outcome": "Against",
+          "tieBreak": false
+        }
+      },
+      {
+        "round": 4,
+        "speaker": 1,
+        "name": "Wormhole Reconstruction",
+        "outcomes": [
+          "For",
+          "Against"
+        ],
+        "ballots": [
+          {
+            "votes": 3,
+            "outcome": "For"
+          },
+          null,
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 7,
+            "outcome": "Against"
+          },
+          {
+            "votes": 8,
+            "outcome": "For"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          }
+        ],
+        "ruling": {
+          "outcome": "For",
+          "tieBreak": false
+        }
+      },
+      {
+        "round": 4,
+        "speaker": 1,
+        "name": "Arms Reduction",
+        "outcomes": [
+          "For",
+          "Against"
+        ],
+        "ballots": [
+          {
+            "votes": 6,
+            "outcome": "Against"
+          },
+          null,
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 7,
+            "outcome": "Against"
+          },
+          {
+            "votes": 9,
+            "outcome": "For"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          }
+        ],
+        "ruling": {
+          "outcome": "For",
+          "tieBreak": false
+        }
+      },
+      {
+        "round": 5,
+        "speaker": 4,
+        "name": "Regulated Conscription",
+        "outcomes": [
+          "For",
+          "Against"
+        ],
+        "ballots": [
+          {
+            "votes": 7,
+            "outcome": "Against"
+          },
+          {
+            "votes": 7,
+            "outcome": "For"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 3,
+            "outcome": "For"
+          },
+          {
+            "votes": 4,
+            "outcome": "Against"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          }
+        ],
+        "ruling": {
+          "outcome": "For",
+          "tieBreak": false
+        }
+      },
+      {
+        "round": 5,
+        "speaker": 4,
+        "name": "Economic Equality",
+        "outcomes": [
+          "For",
+          "Against"
+        ],
+        "ballots": [
+          {
+            "votes": 7,
+            "outcome": "Against"
+          },
+          {
+            "votes": 8,
+            "outcome": "For"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          },
+          {
+            "votes": 6,
+            "outcome": "Against"
+          },
+          {
+            "votes": 4,
+            "outcome": "Against"
+          },
+          {
+            "votes": 4,
+            "outcome": "For"
+          }
+        ],
+        "ruling": {
+          "outcome": "Against",
+          "tieBreak": false
+        }
+      }
+    ],
+    "recap": [
+      {
+        "number": 1,
+        "picks": [
+          {
+            "seat": 1,
+            "card": 5,
+            "goods": 0
+          },
+          {
+            "seat": 2,
+            "card": 3,
+            "goods": 0
+          },
+          {
+            "seat": 3,
+            "card": 4,
+            "goods": 0
+          },
+          {
+            "seat": 4,
+            "card": 7,
+            "goods": 0
+          },
+          {
+            "seat": 5,
+            "card": 6,
+            "goods": 0
+          },
+          {
+            "seat": 0,
+            "card": 1,
+            "goods": 0
+          }
+        ],
+        "phases": [
+          {
+            "name": "Strategy",
+            "at": 0
+          },
+          {
+            "name": "Action",
+            "at": 210000
+          },
+          {
+            "name": "Status",
+            "at": 3560000
+          }
+        ],
+        "turns": [
+          {
+            "seat": 0,
+            "ms": 60000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 28000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 79000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 101000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 161000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 120000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 83000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 29000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 102000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 124000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 80000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 143000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 106000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 30000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 125000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 147000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 103000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 62000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 129000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 31000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 148000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 66000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 126000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 85000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 152000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 32000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 67000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 89000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 149000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 108000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 33000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 112000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 68000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 131000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 34000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 91000,
+            "solo": true
+          }
+        ],
+        "plays": [
+          {
+            "card": 1,
+            "seat": 0,
+            "turn": 1,
+            "at": 219000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 36000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 14000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 19000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 9000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 31000
+              }
+            ]
+          },
+          {
+            "card": 7,
+            "seat": 4,
+            "turn": 6,
+            "at": 648000,
+            "replies": [
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 14000
+              },
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 9000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 26000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 31000
+              },
+              {
+                "seat": 5,
+                "follow": true,
+                "ms": 21000
+              }
+            ]
+          },
+          {
+            "card": 5,
+            "seat": 1,
+            "turn": 10,
+            "at": 982000,
+            "replies": [
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 5000
+              },
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 39000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 17000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 12000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 34000
+              }
+            ]
+          },
+          {
+            "card": 6,
+            "seat": 5,
+            "turn": 11,
+            "at": 1106000,
+            "replies": [
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 17000
+              },
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 12000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 29000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 34000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 7000
+              }
+            ]
+          },
+          {
+            "card": 3,
+            "seat": 2,
+            "turn": 14,
+            "at": 1435000,
+            "replies": [
+              {
+                "seat": 0,
+                "follow": false,
+                "ms": 8000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 20000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 25000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 15000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 37000
+              }
+            ]
+          },
+          {
+            "card": 4,
+            "seat": 3,
+            "turn": 21,
+            "at": 2078000,
+            "replies": [
+              {
+                "seat": 0,
+                "follow": false,
+                "ms": 11000
+              },
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 6000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 28000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 18000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 40000
+              }
+            ]
+          }
+        ],
+        "waitMs": 16000,
+        "passed": [
+          0,
+          3,
+          1,
+          4,
+          2,
+          5
+        ]
+      },
+      {
+        "number": 2,
+        "picks": [
+          {
+            "seat": 2,
+            "card": 1,
+            "goods": 0
+          },
+          {
+            "seat": 3,
+            "card": 3,
+            "goods": 0
+          },
+          {
+            "seat": 4,
+            "card": 7,
+            "goods": 0
+          },
+          {
+            "seat": 5,
+            "card": 5,
+            "goods": 0
+          },
+          {
+            "seat": 0,
+            "card": 2,
+            "goods": 1
+          },
+          {
+            "seat": 1,
+            "card": 8,
+            "goods": 1
+          }
+        ],
+        "phases": [
+          {
+            "name": "Strategy",
+            "at": 4122000
+          },
+          {
+            "name": "Action",
+            "at": 4373000
+          },
+          {
+            "name": "Status",
+            "at": 7716000
+          },
+          {
+            "name": "Agenda",
+            "at": 8321000
+          }
+        ],
+        "turns": [
+          {
+            "seat": 2,
+            "ms": 28000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 77000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 96000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 74000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 137000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 118000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 29000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 100000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 119000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 97000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 160000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 141000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 30000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 123000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 142000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 120000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 79000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 60000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 31000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 146000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 61000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 143000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 102000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 83000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 32000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 65000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 84000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 62000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 125000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 106000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 33000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 88000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 107000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 85000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 111000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 130000,
+            "solo": true
+          }
+        ],
+        "plays": [
+          {
+            "card": 1,
+            "seat": 2,
+            "turn": 1,
+            "at": 4382000,
+            "replies": [
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 21000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 33000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 28000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 11000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 38000
+              }
+            ]
+          },
+          {
+            "card": 3,
+            "seat": 3,
+            "turn": 9,
+            "at": 5060000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 19000
+              },
+              {
+                "seat": 0,
+                "follow": false,
+                "ms": 24000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 31000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 14000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 2000
+              }
+            ]
+          },
+          {
+            "card": 2,
+            "seat": 0,
+            "turn": 14,
+            "at": 5607000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 10000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 27000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 22000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 5000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 32000
+              }
+            ]
+          },
+          {
+            "card": 7,
+            "seat": 4,
+            "turn": 17,
+            "at": 5992000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 22000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 27000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 39000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 34000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 5000
+              }
+            ]
+          },
+          {
+            "card": 5,
+            "seat": 5,
+            "turn": 22,
+            "at": 6369000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 25000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 30000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 3000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 20000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 8000
+              }
+            ]
+          },
+          {
+            "card": 8,
+            "seat": 1,
+            "turn": 24,
+            "at": 6614000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 13000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 18000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 30000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 25000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 8000
+              }
+            ]
+          }
+        ],
+        "waitMs": 19000,
+        "passed": [
+          4,
+          1,
+          2,
+          5,
+          0,
+          3
+        ]
+      },
+      {
+        "number": 3,
+        "picks": [
+          {
+            "seat": 3,
+            "card": 4,
+            "goods": 1
+          },
+          {
+            "seat": 4,
+            "card": 7,
+            "goods": 0
+          },
+          {
+            "seat": 5,
+            "card": 3,
+            "goods": 0
+          },
+          {
+            "seat": 0,
+            "card": 6,
+            "goods": 1
+          },
+          {
+            "seat": 1,
+            "card": 8,
+            "goods": 0
+          },
+          {
+            "seat": 2,
+            "card": 2,
+            "goods": 0
+          }
+        ],
+        "phases": [
+          {
+            "name": "Strategy",
+            "at": 8900000
+          },
+          {
+            "name": "Action",
+            "at": 9192000
+          },
+          {
+            "name": "Status",
+            "at": 12881000
+          },
+          {
+            "name": "Agenda",
+            "at": 13572000
+          }
+        ],
+        "turns": [
+          {
+            "seat": 2,
+            "ms": 28000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 91000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 113000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 94000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 154000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 135000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 29000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 114000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 136000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 117000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 73000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 158000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 30000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 137000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 159000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 140000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 96000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 77000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 31000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 160000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 78000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 163000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 119000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 100000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 32000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 79000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 101000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 82000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 142000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 123000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 124000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 105000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 61000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 146000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 84000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 65000,
+            "solo": true
+          }
+        ],
+        "plays": [
+          {
+            "card": 6,
+            "seat": 0,
+            "turn": 4,
+            "at": 9433000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 23000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 35000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 40000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 18000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 6000
+              }
+            ]
+          },
+          {
+            "card": 7,
+            "seat": 4,
+            "turn": 5,
+            "at": 9527000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 35000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 8000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 13000
+              },
+              {
+                "seat": 0,
+                "follow": false,
+                "ms": 40000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 18000
+              }
+            ]
+          },
+          {
+            "card": 3,
+            "seat": 5,
+            "turn": 8,
+            "at": 9845000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 38000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 16000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 4000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 33000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 21000
+              }
+            ]
+          },
+          {
+            "card": 8,
+            "seat": 1,
+            "turn": 12,
+            "at": 10285000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 26000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 38000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 4000
+              },
+              {
+                "seat": 0,
+                "follow": false,
+                "ms": 31000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 21000
+              }
+            ]
+          },
+          {
+            "card": 2,
+            "seat": 2,
+            "turn": 13,
+            "at": 10443000,
+            "replies": [
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 2000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 7000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 34000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 24000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 12000
+              }
+            ]
+          },
+          {
+            "card": 4,
+            "seat": 3,
+            "turn": 21,
+            "at": 11286000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 32000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 5000
+              },
+              {
+                "seat": 0,
+                "follow": false,
+                "ms": 37000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 27000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 15000
+              }
+            ]
+          }
+        ],
+        "waitMs": 13000,
+        "passed": [
+          2,
+          5,
+          3,
+          0,
+          4,
+          1
+        ]
+      },
+      {
+        "number": 4,
+        "picks": [
+          {
+            "seat": 5,
+            "card": 2,
+            "goods": 0
+          },
+          {
+            "seat": 0,
+            "card": 3,
+            "goods": 0
+          },
+          {
+            "seat": 1,
+            "card": 5,
+            "goods": 1
+          },
+          {
+            "seat": 2,
+            "card": 1,
+            "goods": 1
+          },
+          {
+            "seat": 3,
+            "card": 6,
+            "goods": 0
+          },
+          {
+            "seat": 4,
+            "card": 7,
+            "goods": 0
+          }
+        ],
+        "phases": [
+          {
+            "name": "Strategy",
+            "at": 14323000
+          },
+          {
+            "name": "Action",
+            "at": 14656000
+          },
+          {
+            "name": "Status",
+            "at": 19515000
+          },
+          {
+            "name": "Agenda",
+            "at": 20249000
+          }
+        ],
+        "turns": [
+          {
+            "seat": 2,
+            "ms": 28000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 108000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 111000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 152000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 130000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 67000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 29000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 131000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 134000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 71000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 153000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 90000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 30000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 688000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 157000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 94000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 72000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 113000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 31000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 73000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 76000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 117000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 95000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 136000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 32000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 96000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 99000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 140000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 118000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 159000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 33000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 119000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 163000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 141000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 78000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 34000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 142000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 60000,
+            "solo": true
+          },
+          {
+            "seat": 3,
+            "ms": 83000,
+            "solo": true
+          },
+          {
+            "seat": 3,
+            "ms": 106000,
+            "solo": true
+          },
+          {
+            "seat": 3,
+            "ms": 129000,
+            "solo": true
+          },
+          {
+            "seat": 3,
+            "ms": 152000,
+            "solo": true
+          },
+          {
+            "seat": 3,
+            "ms": 71000,
+            "solo": true
+          }
+        ],
+        "plays": [
+          {
+            "card": 1,
+            "seat": 2,
+            "turn": 1,
+            "at": 14665000,
+            "replies": [
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 15000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 8000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 25000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 20000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 37000
+              }
+            ]
+          },
+          {
+            "card": 6,
+            "seat": 3,
+            "turn": 11,
+            "at": 15644000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 6000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 18000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 11000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 28000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 40000
+              }
+            ]
+          },
+          {
+            "card": 3,
+            "seat": 0,
+            "turn": 15,
+            "at": 16605000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 36000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 9000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 19000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 14000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 31000
+              }
+            ]
+          },
+          {
+            "card": 7,
+            "seat": 4,
+            "turn": 18,
+            "at": 16928000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 9000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 21000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 14000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 31000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 26000
+              }
+            ]
+          },
+          {
+            "card": 2,
+            "seat": 5,
+            "turn": 20,
+            "at": 17072000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 12000
+              },
+              {
+                "seat": 0,
+                "follow": false,
+                "ms": 17000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 34000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 29000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 7000
+              }
+            ]
+          },
+          {
+            "card": 5,
+            "seat": 1,
+            "turn": 22,
+            "at": 17221000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 39000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 12000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 5000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 17000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 34000
+              }
+            ]
+          }
+        ],
+        "waitMs": 18000,
+        "passed": [
+          0,
+          1,
+          4,
+          2,
+          5,
+          3
+        ]
+      },
+      {
+        "number": 5,
+        "picks": [
+          {
+            "seat": 1,
+            "card": 5,
+            "goods": 0
+          },
+          {
+            "seat": 2,
+            "card": 3,
+            "goods": 0
+          },
+          {
+            "seat": 3,
+            "card": 1,
+            "goods": 0
+          },
+          {
+            "seat": 4,
+            "card": 4,
+            "goods": 1
+          },
+          {
+            "seat": 5,
+            "card": 6,
+            "goods": 0
+          },
+          {
+            "seat": 0,
+            "card": 8,
+            "goods": 1
+          }
+        ],
+        "phases": [
+          {
+            "name": "Strategy",
+            "at": 21172000
+          },
+          {
+            "name": "Action",
+            "at": 21546000
+          },
+          {
+            "name": "Status",
+            "at": 25169000
+          },
+          {
+            "name": "Agenda",
+            "at": 25817000
+          }
+        ],
+        "turns": [
+          {
+            "seat": 3,
+            "ms": 147000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 28000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 84000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 65000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 125000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 128000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 66000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 29000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 107000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 88000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 148000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 151000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 89000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 30000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 130000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 111000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 67000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 70000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 112000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 31000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 153000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 134000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 90000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 93000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 135000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 32000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 72000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 157000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 113000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 116000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 158000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 33000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 136000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 139000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 77000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 162000,
+            "solo": true
+          }
+        ],
+        "plays": [
+          {
+            "card": 4,
+            "seat": 4,
+            "turn": 3,
+            "at": 21730000,
+            "replies": [
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 39000
+              },
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 22000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 5000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 34000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 27000
+              }
+            ]
+          },
+          {
+            "card": 8,
+            "seat": 0,
+            "turn": 6,
+            "at": 22004000,
+            "replies": [
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 27000
+              },
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 10000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 5000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 32000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 22000
+              }
+            ]
+          },
+          {
+            "card": 5,
+            "seat": 1,
+            "turn": 10,
+            "at": 22334000,
+            "replies": [
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 30000
+              },
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 13000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 8000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 25000
+              },
+              {
+                "seat": 0,
+                "follow": false,
+                "ms": 18000
+              }
+            ]
+          },
+          {
+            "card": 6,
+            "seat": 5,
+            "turn": 11,
+            "at": 22422000,
+            "replies": [
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 3000
+              },
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 25000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 20000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 8000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 30000
+              }
+            ]
+          },
+          {
+            "card": 3,
+            "seat": 2,
+            "turn": 14,
+            "at": 22810000,
+            "replies": [
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 33000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 11000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 38000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 28000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 21000
+              }
+            ]
+          },
+          {
+            "card": 1,
+            "seat": 3,
+            "turn": 19,
+            "at": 23235000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 19000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 14000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 2000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 31000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 24000
+              }
+            ]
+          }
+        ],
+        "waitMs": 17000,
+        "passed": [
+          4,
+          1,
+          2,
+          5,
+          3,
+          0
+        ]
+      },
+      {
+        "number": 6,
+        "picks": [
+          {
+            "seat": 4,
+            "card": 7,
+            "goods": 1
+          },
+          {
+            "seat": 5,
+            "card": 2,
+            "goods": 1
+          },
+          {
+            "seat": 0,
+            "card": 8,
+            "goods": 0
+          },
+          {
+            "seat": 1,
+            "card": 5,
+            "goods": 0
+          },
+          {
+            "seat": 2,
+            "card": 1,
+            "goods": 0
+          },
+          {
+            "seat": 3,
+            "card": 3,
+            "goods": 0
+          }
+        ],
+        "phases": [
+          {
+            "name": "Strategy",
+            "at": 26912000
+          },
+          {
+            "name": "Action",
+            "at": 27327000
+          },
+          {
+            "name": "Status",
+            "at": 30831000
+          }
+        ],
+        "turns": [
+          {
+            "seat": 2,
+            "ms": 28000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 142000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 60000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 82000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 101000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 145000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 29000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 61000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 83000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 105000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 124000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 64000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 30000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 84000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 106000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 128000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 147000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 87000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 31000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 107000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 129000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 151000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 66000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 110000,
+            "solo": false
+          },
+          {
+            "seat": 2,
+            "ms": 32000,
+            "solo": false
+          },
+          {
+            "seat": 5,
+            "ms": 130000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 152000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 70000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 89000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 133000,
+            "solo": false
+          },
+          {
+            "seat": 3,
+            "ms": 71000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 93000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 112000,
+            "solo": false
+          },
+          {
+            "seat": 0,
+            "ms": 156000,
+            "solo": false
+          },
+          {
+            "seat": 1,
+            "ms": 116000,
+            "solo": false
+          },
+          {
+            "seat": 4,
+            "ms": 135000,
+            "solo": true
+          }
+        ],
+        "plays": [
+          {
+            "card": 1,
+            "seat": 2,
+            "turn": 1,
+            "at": 27336000,
+            "replies": [
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 2000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 7000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 12000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 24000
+              },
+              {
+                "seat": 0,
+                "follow": false,
+                "ms": 34000
+              }
+            ]
+          },
+          {
+            "card": 3,
+            "seat": 3,
+            "turn": 9,
+            "at": 27999000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 32000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 5000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 15000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 27000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 37000
+              }
+            ]
+          },
+          {
+            "card": 7,
+            "seat": 4,
+            "turn": 17,
+            "at": 28723000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": true,
+                "ms": 35000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 8000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 13000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 18000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 40000
+              }
+            ]
+          },
+          {
+            "card": 8,
+            "seat": 0,
+            "turn": 18,
+            "at": 28870000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 23000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 35000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 40000
+              },
+              {
+                "seat": 1,
+                "follow": true,
+                "ms": 6000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 18000
+              }
+            ]
+          },
+          {
+            "card": 2,
+            "seat": 5,
+            "turn": 20,
+            "at": 28988000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 38000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 16000
+              },
+              {
+                "seat": 1,
+                "follow": false,
+                "ms": 21000
+              },
+              {
+                "seat": 4,
+                "follow": false,
+                "ms": 33000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 4000
+              }
+            ]
+          },
+          {
+            "card": 5,
+            "seat": 1,
+            "turn": 22,
+            "at": 29224000,
+            "replies": [
+              {
+                "seat": 2,
+                "follow": false,
+                "ms": 26000
+              },
+              {
+                "seat": 5,
+                "follow": false,
+                "ms": 38000
+              },
+              {
+                "seat": 3,
+                "follow": true,
+                "ms": 4000
+              },
+              {
+                "seat": 4,
+                "follow": true,
+                "ms": 21000
+              },
+              {
+                "seat": 0,
+                "follow": true,
+                "ms": 31000
+              }
+            ]
+          }
+        ],
+        "waitMs": 15000,
+        "passed": [
+          2,
+          5,
+          3,
+          0,
+          1,
+          4
+        ]
+      }
+    ],
+    "actionTiming": [
+      {
+        "turns": 36,
+        "ms": 4102000
+      },
+      {
+        "turns": 36,
+        "ms": 4034000
+      },
+      {
+        "turns": 36,
+        "ms": 1100000
+      },
+      {
+        "turns": 43,
+        "ms": 4693000
+      },
+      {
+        "turns": 36,
+        "ms": 3986000
+      },
+      {
+        "turns": 36,
+        "ms": 4516000
+      }
+    ],
+    "strategyTradeGoods": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0
+    ],
+    "strategyPicks": [
+      {
+        "seat": 4,
+        "card": 7
+      },
+      {
+        "seat": 5,
+        "card": 2
+      },
+      {
+        "seat": 0,
+        "card": 8
+      },
+      {
+        "seat": 1,
+        "card": 5
+      },
+      {
+        "seat": 2,
+        "card": 1
+      },
+      {
+        "seat": 3,
+        "card": 3
+      }
+    ],
+    "initiative": [
+      2,
+      5,
+      3,
+      1,
+      4,
+      0
+    ],
+    "passedSeats": [
+      2,
+      5,
+      3,
+      0,
+      1,
+      4
+    ],
+    "playedCards": [
+      1,
+      3,
+      7,
+      8,
+      2,
+      5
+    ],
+    "activeSeat": null,
+    "actionTurnNumber": 36,
+    "clock": {
+      "gameMs": 31132000,
+      "turnMs": 301000,
+      "since": null
+    }
+  }
+}

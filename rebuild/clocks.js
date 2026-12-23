@@ -25,6 +25,8 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError, is
         const delta = elapsed(clock, now);
         clock.gameMs += delta;
         if (secondaryWait) {
+            const round = recapRound(game);
+            if (round) round.waitMs += delta;
             // Each outstanding seat owns its full decision interval, even when they overlap.
             game.actionTiming ??= game.seats.map(() => ({turns: 0, ms: 0}));
             for (const seat of secondaryWait.pending) game.actionTiming[seat].ms += delta;

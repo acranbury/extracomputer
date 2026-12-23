@@ -496,6 +496,7 @@ function createScoring({tableDisplay, factions, getGame, publish, seatName}) {
             seat: Number(faction.value), kind: award ? 'other' : kind.value, source: name,
             points: kind.value === 'public' ? Number(choice.selectedOptions[0].dataset.points) :
                 kind.value === 'secret' ? 1 : Number(points.value),
+            at: editing ? editing.at : recapTime(game),
             round: editing?.round ?? game.round, phase: editing?.phase ?? game.phase,
         };
         if (isSupport(entry)) {
@@ -526,7 +527,7 @@ function createScoring({tableDisplay, factions, getGame, publish, seatName}) {
     };
     function recordPlayerScore(seat, choice) {
         const game = getGame();
-        const entry = {...choice, seat, round: game.round, phase: game.phase};
+        const entry = {...choice, seat, at: recapTime(game), round: game.round, phase: game.phase};
         const scores = [...(game.scores ?? []), entry];
         if (!validScoring({...game, scores})) return;
         game.scores = scores;

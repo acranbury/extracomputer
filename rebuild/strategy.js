@@ -33,14 +33,15 @@ function renderInitiativeRows(list, order, labelFor, move, extraControl) {
     }));
 }
 
+const strategyCardColors = ['#ff5757', '#ff942f', '#ffdf4d', '#47db83', '#37dce9', '#5baaff', '#9485ff', '#e676ff'];
+
 function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks}) {
     const byId = id => document.getElementById(id);
     const speaker = byId('phase-speaker');
     const correction = byId('strategy-corrections');
     const startAction = byId('start-action');
     const naalu = factionList[NAALU_FACTION][FACTION_SHORTNAME];
-    const cardColors = ['#ff5757', '#ff942f', '#ffdf4d', '#47db83', '#37dce9', '#5baaff', '#9485ff', '#e676ff'];
-    const cards = gStrategy.map(([name], index) => ({name, number: index + 1, color: cardColors[index]}));
+    const cards = gStrategy.map(([name], index) => ({name, number: index + 1, color: strategyCardColors[index]}));
 
     function seatName(seat) {
         return factions.get(seat.faction)?.name ?? 'Unassigned faction';
@@ -343,6 +344,8 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
             const game = getGame();
             if (game.phase !== 'Strategy' || remainingPicks(game).length) return;
             // Commit only the final picks so undo and corrections preserve the opening balances.
+            recordPhase(game);
+            recapRound(game).picks = game.strategyPicks.map(({seat, card}) => ({seat, card, goods: tradeGoods(game, card)}));
             game.strategyTradeGoods = cards.map(({number}) =>
                 game.strategyPicks.some(pick => pick.card === number) ? 0 : tradeGoods(game, number) + 1);
             game.initiative = initiativeOrder(game);
