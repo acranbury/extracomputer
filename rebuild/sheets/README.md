@@ -1,6 +1,6 @@
 # Finish screen artwork
 
-The [TI4 Wiki faction pages](https://wiki.ti4hub.com/en/factions) provide the lore sheets. For example, the [Federation of Sol lore sheet](https://wiki.ti4hub.com/official/factions/the-federation-of-sol/lore-sheet.jpg) has the illustration on the left, above the starting units. The combined Firmament/Obsidian seat uses the Firmament sheet.
+The [TI4 Wiki faction pages](https://wiki.ti4hub.com/en/factions) provide the lore sheets. For example, the [Federation of Sol lore sheet](https://wiki.ti4hub.com/official/factions/the-federation-of-sol/lore-sheet.jpg) has the illustration on the left, above the starting units. The Firmament uses its lore sheet until conversion. The Obsidian uses the existing portrait in `ti4/img/h_Obsidian.webp`.
 
 The files retain the original pixels and use extensions matching the downloaded formats. The winner frame in `rebuild/style.css` clips each sheet to its illustration. Artwork belongs to its respective owners.
 

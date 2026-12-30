@@ -29,7 +29,8 @@ function validRecap(game) {
     const time = n => Number.isSafeInteger(n) && n >= 0 && n <= game.clock?.gameMs;
     const unique = list => list.length === new Set(list).size;
     const plays = list => Array.isArray(list) && list.every(p => card(p?.card) && seat(p.seat) &&
-        time(p.at) && Number.isSafeInteger(p.turn) && p.turn > 0 && Array.isArray(p.replies) &&
+        time(p.at) && (p.waitForAll === undefined || typeof p.waitForAll === 'boolean') &&
+        Number.isSafeInteger(p.turn) && p.turn > 0 && Array.isArray(p.replies) &&
         p.replies.every(r => seat(r?.seat) && r.seat !== p.seat && typeof r.follow === 'boolean' && time(r.ms)) &&
         unique(p.replies.map(r => r.seat))) && unique(list.map(p => p.card));
     const {claimOrder} = game.expedition ?? {};

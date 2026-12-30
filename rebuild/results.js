@@ -153,7 +153,8 @@ function createResultRenderer({factions, seatColors, seatName, isCurrent, showEr
     return {show, download, resultView};
 }
 
-function createResults({tableDisplay, factions, seatColors, seatName, getGame, storeGame, snapshot, refresh, showError}) {
+function createResults({tableDisplay, remoteResult, factions, seatColors, seatName, getGame, storeGame, snapshot, refresh,
+    showError, submitResult}) {
     const key = 'extracomputer.rebuild.history';
     const byId = id => document.getElementById(id);
     const confirmDialog = byId('winner-dialog');
@@ -163,9 +164,9 @@ function createResults({tableDisplay, factions, seatColors, seatName, getGame, s
     const targetStatus = byId('winner-target-status');
     const splash = byId('winner-splash');
     const renderer = createResultRenderer({factions, seatColors, seatName,
-        isCurrent: result => result.game.id === getGame().id, showError});
+        isCurrent: result => !remoteResult && result.game.id === getGame().id, showError});
     const {resultView} = renderer;
-    let history = read();
+    let history = remoteResult ? [] : read();
     let selected;
     let shown;
     let total;
@@ -200,7 +201,17 @@ function createResults({tableDisplay, factions, seatColors, seatName, getGame, s
     }
 
     function current() {
+        if (remoteResult) return remoteResult();
         return history.find(result => result.game.id === getGame().id);
+    }
+
+    function accept(result, share = true) {
+        history = read();
+        if (history.some(record => record.game.id === result.game.id)) return true;
+        const entry = archive && share ? {...result, archive: {pending: true}} : result;
+        if (!save([entry, ...history])) return false;
+        if (share) archive?.sync();
+        return true;
     }
 
     function viewing() {
@@ -264,18 +275,21 @@ function createResults({tableDisplay, factions, seatColors, seatName, getGame, s
             if (current() || finish.hidden || winner.value === '') return;
             if (!game.id) {
                 game.id = crypto.randomUUID?.() ?? Date.now() + '-' + Math.random().toString(36).slice(2);
-                if (!storeGame(game)) {
+                if (!submitResult && !storeGame(game)) {
                     delete game.id;
                     return;
                 }
             }
             const result = {game: snapshot(), winner: Number(winner.value), date: Date.now()};
-            if (archive) result.archive = {pending: true};
-            if (!save([result, ...history])) {
+            if (submitResult) {
+                submitResult(result);
                 confirmDialog.close();
                 return;
             }
-            archive?.sync();
+            if (!accept(result)) {
+                confirmDialog.close();
+                return;
+            }
             game.clock = result.game.clock;
             storeGame(game);
             confirmDialog.close();
@@ -334,7 +348,7 @@ function createResults({tableDisplay, factions, seatColors, seatName, getGame, s
         };
     }
 
-    window.addEventListener('storage', event => {
+    if (!remoteResult) window.addEventListener('storage', event => {
         if (event.storageArea !== localStorage || (event.key !== key && event.key !== null)) return;
         history = read();
         refresh();
@@ -343,7 +357,7 @@ function createResults({tableDisplay, factions, seatColors, seatName, getGame, s
         selected = undefined;
     }
 
-    return {current, viewing, render, clearSelection};
+    return {current, viewing, render, clearSelection, accept};
 }
 
 function downloadWinnerImage(title, time, rows) {

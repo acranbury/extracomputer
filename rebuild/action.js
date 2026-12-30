@@ -13,7 +13,7 @@ function actionTurn(game, order) {
     return [active, next === active ? undefined : next];
 }
 
-function createActionPhase({factions, strategy, tableDisplay, getGame, publish, clocks, pendingSecondaries}) {
+function createActionPhase({factions, strategy, tableDisplay, getGame, publish, clocks, claimedSeats}) {
     const byId = id => document.getElementById(id);
     const panel = byId('action-panel');
     const controls = byId('action-controls');
@@ -24,6 +24,12 @@ function createActionPhase({factions, strategy, tableDisplay, getGame, publish, 
     const activeSelect = byId('action-active-seat');
     const speakerDialog = byId('politics-speaker');
     const politics = 3;
+    const waitKey = 'extracomputer.rebuild.waitForAll';
+    let waitForAll = false;
+    if (!tableDisplay) {
+        try { waitForAll = localStorage.getItem(waitKey) === 'true'; }
+        catch { /* The preference still works for this session. */ }
+    }
     const actionFields = ['phase', 'activeSeat', 'actionTurnNumber', 'initiative', 'passedSeats', 'playedCards',
         'actionTiming', 'speaker', 'speakerBeforePolitics'];
 
@@ -103,7 +109,7 @@ function createActionPhase({factions, strategy, tableDisplay, getGame, publish, 
         function commit(changes) {
             const plays = (recapRound(game)?.plays ?? []).filter(play => play.card !== number);
             const {seat} = game.strategyPicks.find(pick => pick.card === number);
-            if (marked) plays.push({card: number, seat, at: recapTime(game), turn: game.actionTurnNumber ?? 1, replies: []});
+            if (marked) plays.push({card: number, seat, at: recapTime(game), turn: game.actionTurnNumber ?? 1, waitForAll, replies: []});
             change(game, 'card change', {playedCards, ...changes}, undefined, plays);
             if (control) byId(control.id).focus();
         }
@@ -183,8 +189,100 @@ function createActionPhase({factions, strategy, tableDisplay, getGame, publish, 
             });
     }
 
+    function currentPlays(game) {
+        if (game.phase !== 'Action') return [];
+        return recapRound(game)?.plays.filter(play => play.turn === game.actionTurnNumber &&
+            play.seat === game.activeSeat && game.playedCards.includes(play.card)) ?? [];
+    }
+
+    function pendingSecondaries(game) {
+        const claimed = claimedSeats();
+        const plays = currentPlays(game);
+        return game.seats.flatMap((_, seat) => seat !== game.activeSeat && plays.some(play =>
+            (play.waitForAll || claimed.includes(seat)) && !play.replies.some(r => r.seat === seat)) ? [seat] : []);
+    }
+
+    function reply(play, seat, follow) {
+        const game = getGame();
+        if (!currentPlays(game).includes(play) || seat === play.seat || !game.seats[seat]) return;
+        const replies = play.replies.filter(r => r.seat !== seat);
+        if (follow !== undefined) replies.push({seat, follow, ms: Math.max(0, recapTime(game) - play.at)});
+        play.replies = replies;
+        if (!updateWait()) publish();
+    }
+
+    function renderSecondaries() {
+        const game = getGame();
+        const panel = byId('secondary-summary');
+        const plays = currentPlays(game);
+        const focused = document.activeElement.id;
+        panel.hidden = !plays.length;
+        panel.replaceChildren();
+        if (!plays.length) return;
+        const help = document.createElement('p');
+        help.textContent = 'Choose Follow or Decline here or on a player device. End turn or Pass starts the clock for anyone marked Waiting.';
+        if (game.secondaryWait) {
+            help.textContent = game.secondaryWait.pending.length
+                ? 'The active clock is frozen. The turn advances after the last waiting player answers.'
+                : 'All replies are in. Resume the clocks to advance.';
+        }
+        panel.append(help);
+        for (const play of plays) {
+            const name = strategy.cardName(play.card);
+            const heading = document.createElement('strong');
+            heading.textContent = name + ' secondary';
+            panel.append(heading);
+            if (!game.secondaryWait) {
+                const label = document.createElement('label');
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.id = 'wait-all-' + play.card;
+                check.checked = Boolean(play.waitForAll);
+                check.onchange = () => {
+                    play.waitForAll = check.checked;
+                    waitForAll = check.checked;
+                    try { localStorage.setItem(waitKey, String(waitForAll)); }
+                    catch { /* Keep the in-memory default if storage is unavailable. */ }
+                    publish();
+                };
+                label.append(check, ' Wait for all seats, including those without devices');
+                panel.append(label);
+            }
+            game.seats.forEach((player, seat) => {
+                if (seat === play.seat) return;
+                const answer = play.replies.find(r => r.seat === seat);
+                const waiting = !answer && (play.waitForAll || claimedSeats().includes(seat));
+                const row = document.createElement('div');
+                const icon = new Image(24, 24);
+                icon.alt = '';
+                icon.src = factions.get(player.faction).icon;
+                const who = document.createElement('span');
+                const faction = strategy.seatName(player);
+                if (player.name?.trim()) who.append(player.name.trim() + ' · ');
+                who.append(factionLabel(faction));
+                if (waiting) who.append(' · Waiting');
+                row.append(icon, who);
+                for (const option of ['Follow', 'Decline']) {
+                    const button = document.createElement('button');
+                    const follow = option === 'Follow';
+                    const selected = answer?.follow === follow;
+                    button.type = 'button';
+                    button.id = 'secondary-' + play.card + '-' + seat + '-' + option;
+                    button.textContent = option;
+                    button.setAttribute('aria-label', option + ' ' + name + ' for ' + faction);
+                    button.setAttribute('aria-pressed', String(selected));
+                    button.onclick = () => reply(play, seat, selected ? undefined : follow);
+                    row.append(button);
+                }
+                panel.append(row);
+            });
+        }
+        if (focused && panel.contains(byId(focused))) byId(focused).focus();
+    }
+
     function render(game) {
         if (tableDisplay) return;
+        renderSecondaries();
         if (speakerDialog.open) speakerDialog.close();
         const inAction = game.phase === 'Action';
         const checkpoint = currentUndo(game);
@@ -210,7 +308,7 @@ function createActionPhase({factions, strategy, tableDisplay, getGame, publish, 
     function finishTurn(passing) {
         const game = getGame();
         if (game.phase !== 'Action' || game.secondaryWait) return;
-        const pending = pendingSecondaries();
+        const pending = pendingSecondaries(game);
         if (pending.length) {
             clocks.checkpoint(game);
             game.secondaryWait = {pending, passing};
@@ -220,15 +318,20 @@ function createActionPhase({factions, strategy, tableDisplay, getGame, publish, 
         advance(game, passing);
     }
 
-    function updateWait(pending) {
+    function updateWait() {
         const game = getGame();
         const wait = game.secondaryWait;
         if (!wait || game.phase !== 'Action') return;
-        if (!pending.length && game.clock.since !== null) return advance(game, wait.passing);
+        const pending = pendingSecondaries(game);
+        if (!pending.length && game.clock.since !== null) {
+            advance(game, wait.passing);
+            return true;
+        }
         if (pending.length === wait.pending.length && pending.every(seat => wait.pending.includes(seat))) return;
         clocks.checkpoint(game);
         wait.pending = pending;
         publish();
+        return true;
     }
 
     function resumeTurn() {
@@ -278,5 +381,5 @@ function createActionPhase({factions, strategy, tableDisplay, getGame, publish, 
         });
     }
 
-    return {render, finishTurn, recordCard, updateWait, resumeTurn};
+    return {render, finishTurn, recordCard, currentPlays, reply, renderSecondaries, updateWait, resumeTurn};
 }

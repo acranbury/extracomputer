@@ -13,4 +13,4 @@ The files retain their original pixels. Filenames match the small icons in `ti4/
 | vuil | cabal |
 | yssrail | yssaril |
 
-Keleres and Drahn use the existing local icons. The larger artwork is only used for the current faction on the Table Display.
+Keleres and Drahn use the existing local icons. The Obsidian uses [obsidian.png](https://github.com/AsyncTI4/TI4_map_generator_bot/blob/master/src/main/resources/factions/obsidian.png) at both sizes. Other large emblems appear on the Table Display for the current faction.

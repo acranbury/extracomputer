@@ -1,7 +1,14 @@
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
+
 self.addEventListener('push', event => {
-    const voting = event.data.json().phase === 'Agenda';
+    const {phase, upNext} = event.data.json();
+    const voting = phase === 'Agenda';
+    const body = upNext ? (voting ? 'You’re next to vote' : 'You’re up next in Action')
+        : (voting ? 'Your turn to vote' : 'Your Action turn');
     event.waitUntil(self.registration.showNotification('Extracomputer', {
-        body: voting ? 'Your turn to vote' : 'Your Action turn',
+        body,
+        // Replace the reminder and still alert when the actual turn begins.
+        renotify: true,
         tag: 'turn',
         icon: '/ti4/img/icon.png',
     }));
