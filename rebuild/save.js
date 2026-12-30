@@ -37,6 +37,8 @@ const portableSave = (() => {
             !(integer(game.vpTarget, 1, 20) || (setup && game.vpTarget === null)) ||
             typeof expansions?.prophecyOfKings !== 'boolean' || typeof expansions.thundersEdge !== 'boolean') return false;
 
+        if (seats.some(s => s?.faction === 'Obsidian') &&
+            (setup || seats.some(s => s?.faction === 'Firmament'))) return false;
         for (const seat of seats) {
             if (!record(seat) || typeof seat.name !== 'string') return false;
             const faction = factions.get(seat.faction);

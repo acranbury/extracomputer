@@ -67,7 +67,7 @@ export function installArchive(app, {database, operatorKey, template}) {
     const api = express.Router();
     app.use('/api/archive', api);
     api.post('/session', express.json({limit: '4kb'}), (req, res) => {
-        if (req.body?.key !== operatorKey) return res.sendStatus(401);
+        if (!operatorKey || req.body?.key !== operatorKey) return res.sendStatus(401);
         res.json({session: signIn()});
     });
     api.use((req, res, next) => {

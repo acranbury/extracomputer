@@ -399,8 +399,9 @@
 
 .seat-heading {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: .45em;
+    gap: .1em .45em;
 }
 
 .seat-rank {
@@ -408,11 +409,16 @@
     font: .75em "Aldrich", Verdana, sans-serif;
 }
 
+/* Reserve the longest word before fitting the VP total on the same line. */
 .faction-name {
+    flex: 1 1 min-content;
     color: #fff;
     font-family: "Aldrich", Verdana, sans-serif;
-    overflow-wrap: anywhere;
 }
+
+.faction-label { overflow-wrap: normal; }
+.faction-label > bdi { white-space: nowrap; }
+.faction-name, .cue-copy strong, #strategy-initiative li { text-wrap: balance; }
 
 .seat-details {
     color: #c3cde0;
@@ -958,14 +964,15 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
 }
 
 .table-display .speaker {
-    display: inline-grid;
+    grid-area: speaker;
+    display: grid;
     place-items: center;
-    vertical-align: middle;
+    margin-bottom: .2em;
     width: 6.4em;
     height: 2.9em;
     background: url("../ti4/img/speaker.png") center / 100% 100% no-repeat;
     filter: drop-shadow(0 0 .12em #ffce84);
-    font: 1em "Aldrich", Verdana, sans-serif;
+    font: max(.74em, .85rem) "Aldrich", Verdana, sans-serif;
     text-transform: uppercase;
     letter-spacing: .05em;
     text-shadow: 0 1px 3px #000;
@@ -987,12 +994,19 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
 .table-display .display-seat > div {
     display: grid;
     grid-template-columns: minmax(min-content, 1fr) fit-content(45%);
+    grid-template-areas:
+        "speaker speaker"
+        "heading heading"
+        "details scores"
+        "cards   scores";
+    min-width: 0;
     column-gap: .45em;
 }
-.table-display .seat-heading { grid-column: 1 / -1; }
-.table-display :is(.seat-details, .seat-cards) { grid-column: 1; }
+.table-display .seat-heading { grid-area: heading; min-width: 0; }
+.table-display .seat-details { grid-area: details; }
+.table-display .seat-cards { grid-area: cards; }
 .table-display .score-marks {
-    grid-area: 2 / 2 / 4 / 3;
+    grid-area: scores;
     justify-content: end;
     align-content: start;
     min-width: 0;
@@ -1082,7 +1096,7 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
         padding: 0;
     }
     .cue-emblem { width: 3.5em; height: 3.5em; object-fit: contain; }
-    .cue-copy { min-width: 0; overflow-wrap: anywhere; display: grid; grid-template-columns: auto 1fr; align-items: center; }
+    .cue-copy { min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; }
     .cue-copy span {
         text-transform: uppercase;
         letter-spacing: .12em;
@@ -1111,7 +1125,7 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
         gap: .5em;
         font-size: max(.74em, .85rem);
     }
-    .seat-details:has(.speaker, .seat-passed) { margin-top: .3em; }
+    .seat-details:has(.seat-passed) { margin-top: .3em; }
     #galactic-event-display { grid-column: 1 / -1; margin: 0; font-size: .85em; }
 
 
@@ -1350,7 +1364,7 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
         .game-heading { padding-block: .35em; }
         #seats { font-size: .84em; margin-block: 0; }
         #scoring { padding-block: .4em; font-size: max(.7em, 1rem); }
-        .speaker { font-size: .8em; }
+        .speaker { font-size: max(.59em, .68rem); }
         .display-seat { padding-block: .2em; }
         .seat-cards { margin-top: .2em; }
         #phase-cues { padding-block: .3em; gap: .6em; }
@@ -1657,7 +1671,7 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
     }
 
     #winner-title, #winner-time { text-align: center; }
-    #winner-title { font-size: 1.55em; }
+    #winner-title { font-size: min(1.55em, 10vw); }
 }
 
 #final-standings {
@@ -1950,7 +1964,6 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
 .rebuild:not(.table-display) .cue-copy strong {
     grid-column: 1 / -1;
     grid-row: 2;
-    overflow-wrap: anywhere;
     color: #fff;
     font: clamp(1.15rem, 2.4vw, 1.75rem) "Audiowide", Verdana, sans-serif;
 }
@@ -1994,7 +2007,7 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
 .rebuild #phase-speaker-name { color: var(--ui-gold); }
 
 .rebuild :is(.game-heading, #game-menu, #scoring, .action-panel, #status-guide,
-    #agenda-controls, #winner-splash, dialog, #initiative-controls, .draft-controls)
+    #agenda-controls, #winner-splash, dialog, #initiative-controls, .draft-controls, .display-seat)
     :where(button):not(:where(#expedition-claims button)) {
     min-width: 0;
     min-height: 2.25rem;
@@ -2020,14 +2033,14 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
 }
 
 .rebuild :is(.game-heading, #game-menu, #scoring, .action-panel, #status-guide,
-    #agenda-controls, #winner-splash, dialog, #initiative-controls, .draft-controls)
+    #agenda-controls, #winner-splash, dialog, #initiative-controls, .draft-controls, .display-seat)
     button:disabled:not(:where(#expedition-claims button)) {
     opacity: .6;
     cursor: default;
 }
 
 .rebuild :is(.game-heading, #game-menu, #scoring, .action-panel, #status-guide,
-    #agenda-controls, #winner-splash, dialog, #initiative-controls, .draft-controls)
+    #agenda-controls, #winner-splash, dialog, #initiative-controls, .draft-controls, .display-seat)
     button:hover:enabled:not(:where(#expedition-claims button)) {
     box-shadow: inset 0 0 0 1px currentColor;
 }
@@ -2060,7 +2073,11 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
 
 .rebuild :is(#agenda-heading, #winner-title) {
     font-family: "Audiowide", Verdana, sans-serif;
-    overflow-wrap: anywhere;
+}
+
+#winner-title {
+    overflow-wrap: normal;
+    text-wrap: balance;
 }
 
 .table-display .seat-vp { font-size: 1.35em; }
@@ -2084,6 +2101,11 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
     .rebuild:not(.table-display) .cue-emblem { width: 3.25rem; height: 3.25rem; }
     .rebuild:not(.table-display) .phase-cues { justify-content: flex-start; }
     .rebuild #pass-action-turn { margin-inline-start: 0; }
+}
+
+@media (max-width: 20rem) {
+    .rebuild:not(.table-display) #current-cue .cue-emblem { width: 2rem; height: 2rem; }
+    .rebuild:not(.table-display) #current-faction { font-size: 1rem; }
 }
 
 #final-standings strong, #winner-time { font-variant-numeric: tabular-nums; }
@@ -2402,3 +2424,41 @@ body.table-display, body.rebuild:has(#winner-splash:not([hidden])) {
 .recap-qr img { display: block; width: min(55vh, 100%); margin: 1rem auto; }
 .recap-qr form { margin-top: 1rem; }
 .table-display .recap-qr { width: min(90vw, 83vh); font-size: 2.4vh; }
+
+.rebuild .action-total {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.rebuild .action-total.deciding { color: #ffe6a8; }
+.rebuild .action-total.deciding::before { content: 'Waiting · '; }
+.rebuild.table-display .seat-details { flex-wrap: wrap; }
+.rebuild #secondary-summary { margin-block: .75rem; }
+.rebuild #secondary-summary p { color: var(--ui-muted); margin-bottom: .5rem; }
+.rebuild #secondary-summary strong { color: var(--ui-gold); }
+.rebuild #secondary-summary label { display: block; margin-block: .4rem; }
+.rebuild #secondary-summary > div {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    gap: .4rem;
+    align-items: center;
+    margin-block: .3rem;
+}
+.rebuild #secondary-summary > div > span { overflow-wrap: break-word; }
+@media (max-width: 25rem) {
+    .rebuild #secondary-summary > div {
+        grid-template-columns: auto 1fr 1fr;
+        margin-block: .65rem;
+    }
+    #secondary-summary > div > span { grid-column: 2 / -1; }
+    #secondary-summary button:first-of-type { grid-column: 2; }
+}
+.rebuild #secondary-summary button[aria-pressed="true"] {
+    background: var(--ui-gold);
+    color: #101a32;
+}
+
+.rebuild #convert-firmament {
+    margin-top: .4rem;
+    padding: .25rem .5rem;
+    font-size: .85rem;
+}

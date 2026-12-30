@@ -9,16 +9,29 @@
     <link rel="stylesheet" href="ti4/tistyle.css">
     <link rel="stylesheet" href="rebuild/style.css">
     <style>
-        .rebuild main { max-width: 30rem; overflow-wrap: anywhere }
+        .rebuild main { max-width: 30rem; overflow-wrap: break-word }
         #controls, #controls form { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr) }
         #controls select { max-width: 100%; width: 100% }
         #controls button, #alerts { min-height: 3rem; font-size: 1rem; height: auto }
         #controls button { display: flex; align-items: center; justify-content: center; gap: .65rem }
-        #controls img { width: 2rem; height: 2rem; object-fit: contain }
+        #controls img { width: 2rem; height: 2rem; object-fit: contain; vertical-align: middle }
         #controls :is(p,h2) { margin: .35rem 0 }
         #secondaries section > div { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem }
         #secondaries button[aria-pressed=true] { background: #ffe6a8; color: #091326 }
-        #alerts { margin-top: 1rem }
+        #alert-settings:not([hidden]) {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .75rem;
+            border-block: 1px solid var(--ui-line);
+            padding-block: .6rem;
+            margin-bottom: 1rem;
+        }
+        #alert-state { font-family: "Aldrich", Verdana, sans-serif; color: var(--ui-muted) }
+        #alert-state[data-enabled=true] { color: var(--ui-gold) }
+        #alert-help { display: block; margin-top: .2rem; color: var(--ui-muted) }
+        #alerts { flex: none; min-width: 0; padding-inline: .75rem }
+        #up-next { color: var(--ui-gold); font-family: "Aldrich", Verdana, sans-serif }
         #feedback { color: #ffe6a8 }
     </style>
     <script defer src="player.js"></script>
@@ -27,12 +40,22 @@
     <header class="clNavBar rebuild-header"><h1>Extracomputer</h1></header>
     <main>
         <p id="status" role="status">Connecting…</p>
+        <div id="alert-settings" hidden>
+            <div role="status">
+                <strong id="alert-state"></strong>
+                <small id="alert-help"></small>
+            </div>
+            <button type="button" id="alerts" aria-describedby="alert-state alert-help"></button>
+        </div>
         <div id="controls"></div>
         <p id="feedback" role="alert"></p>
-        <button id="alerts" hidden>Enable turn alerts</button>
+        <p id="admin-link" hidden><a>Join as admin</a></p>
         <form id="join" hidden>
-            <label>Paste the player link <input required type="url"></label>
+            <label>Room code or player link
+                <input required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="feedback">
+            </label>
             <button>Join game</button>
+            <button value="admin">Join as admin</button>
         </form>
     </main>
 </body>

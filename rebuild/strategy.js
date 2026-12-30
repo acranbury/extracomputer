@@ -1,5 +1,19 @@
 'use strict';
 
+// Keep compound names together without changing the text used by ballots and saves.
+function factionLabel(name) {
+    const label = document.createElement('bdi');
+    label.className = 'faction-label';
+    const parts = name.split(/(Ral Nel|\S+-\S+)/);
+    parts.forEach((part, index) => {
+        if (index % 2 === 0) return label.append(part);
+        const word = document.createElement('bdi');
+        word.textContent = part;
+        label.append(word);
+    });
+    return label;
+}
+
 function renderInitiativeRows(list, order, labelFor, move, extraControl) {
     list.replaceChildren(...order.map((seat, index) => {
         const item = document.createElement('li');
@@ -180,7 +194,7 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
         if (cue.hidden) return;
         const player = game.seats[seat];
         cue.style.setProperty('--cue-color', player.color || '#758399');
-        byId(id + '-faction').textContent = seatName(player);
+        byId(id + '-faction').replaceChildren(factionLabel(seatName(player)));
         const emblem = cue.querySelector('.cue-emblem');
         const faction = factions.get(player.faction);
         emblem.hidden = !faction;
@@ -246,7 +260,7 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
                 const icon = document.createElement('img');
                 icon.alt = '';
                 icon.src = factions.get(player.faction).icon;
-                owner.append(icon, seatName(player));
+                owner.append(icon, factionLabel(seatName(player)));
                 label.append(owner);
                 item.className = 'chosen';
             }
@@ -259,7 +273,7 @@ function createStrategyPhase({factions, tableDisplay, getGame, publish, clocks})
         }));
         if (reviewing) initiative.replaceChildren(...initiativeOrder(game).map(seat => {
             const item = document.createElement('li');
-            item.textContent = seatName(game.seats[seat]);
+            item.append(factionLabel(seatName(game.seats[seat])));
             return item;
         }));
     }

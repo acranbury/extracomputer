@@ -103,7 +103,7 @@
                 <span id="target"></span>
                 <p id="galactic-event-display" hidden></p>
                 <div id="clocks" hidden>
-                    <span id="turn-time" aria-live="off">Turn <time id="turn-clock">00:00:00</time></span>
+                    <span id="turn-time" aria-live="off"><span id="clock-label">Turn</span> <time id="turn-clock">00:00:00</time></span>
                     <span>Game <time id="game-clock">00:00:00</time></span>
                     <strong id="clocks-paused" hidden>Paused</strong>
                     <button id="toggle-clocks" type="button" hidden>Pause</button>
@@ -221,6 +221,7 @@
                     <div id="action-card-controls" class="action-controls"></div>
                     <button id="pass-action-turn" type="button">Pass</button>
                 </div>
+                <div id="secondary-summary" hidden></div>
                 <button id="undo-action" type="button">Undo</button>
                 <details id="action-corrections" class="strategy-corrections" hidden>
                     <summary>Correct Action Phase</summary>

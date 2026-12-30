@@ -5,7 +5,14 @@ const message = document.querySelector('#status');
 const alerts = document.querySelector('#alerts');
 const feedback = document.querySelector('#feedback');
 const join = document.querySelector('#join');
-const roomId = location.hash.slice(1) || localStorage.playerRoom;
+const roomCode = value => value.trim().toLowerCase().replace(/^#/, '').replace(/\s*-\s*|\s+/g, '-');
+const roomId = roomCode(location.hash.slice(1) || localStorage.playerRoom || '');
+const adminLink = document.querySelector('#admin-link');
+const adminURL = code => '/rebuild.html?admin=1#' + code;
+if (roomId) {
+    adminLink.querySelector('a').href = adminURL(roomId);
+    adminLink.hidden = false;
+}
 const identity = localStorage.playerIdentity ??= Array.from(crypto.getRandomValues(new Uint8Array(24)),
     byte => byte.toString(16).padStart(2, '0')).join('');
 let socket, lastRender;
@@ -133,7 +140,69 @@ function renderSecondaries(items) {
     }
 }
 
+const alertSettings = document.querySelector('#alert-settings');
+const alertState = document.querySelector('#alert-state');
+const alertHelp = document.querySelector('#alert-help');
+let alertSeat, alertKey, subscribed, pendingAlerts;
+
+function showAlerts() {
+    alertSettings.hidden = alertSeat === undefined;
+    if (alertSettings.hidden) return;
+    const supported = window.isSecureContext && 'Notification' in window &&
+        'serviceWorker' in navigator && 'PushManager' in window;
+    const allowed = supported && Notification.permission === 'granted';
+    const enabled = Boolean(alertKey && subscribed && allowed);
+    let reason;
+    if (!alertKey) reason = 'Turn alerts aren’t configured for this room.';
+    else if (!supported) reason = 'Use HTTPS and a browser with notifications. On iPhone, open from the Home Screen.';
+    else if (Notification.permission === 'denied') reason = 'Allow notifications for this site in your browser settings.';
+
+    alertState.dataset.enabled = String(enabled);
+    alertState.textContent = enabled ? 'Turn alerts enabled' : 'Turn alerts disabled';
+    alertHelp.textContent = reason || 'Up next and your turn in Action and Agenda.';
+    alerts.hidden = Boolean(reason);
+    alerts.disabled = Boolean(pendingAlerts);
+    alerts.textContent = pendingAlerts ? 'Updating…' : enabled ? 'Disable' : 'Enable';
+    alerts.onclick = () => changeAlerts(enabled);
+}
+
+async function changeAlerts(enabled) {
+    const request = pendingAlerts = {seat: alertSeat, target: !enabled};
+    showAlerts();
+    try {
+        let subscription = null;
+        if (!enabled) {
+            if (await Notification.requestPermission() !== 'granted') throw Error();
+            const registration = await navigator.serviceWorker.register('/player-worker.js', {scope: '/player.html'});
+            await navigator.serviceWorker.ready;
+            subscription = await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: alertKey});
+        }
+        if (pendingAlerts !== request || alertSeat !== request.seat) return;
+        request.sent = true;
+        send({subscription});
+    } catch {
+        if (pendingAlerts === request) {
+            pendingAlerts = null;
+            showAlerts();
+            feedback.textContent = 'Could not enable turn alerts. Check notification permissions and try again.';
+        }
+    }
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) showAlerts();
+});
+
 function render({view, taken, seat, scoring, secondaries = [], publicKey, alerts: enabled}) {
+    const currentSeat = view ? seat : undefined;
+    if (currentSeat !== alertSeat || enabled !== subscribed || publicKey !== alertKey ||
+        (pendingAlerts?.sent && enabled === pendingAlerts.target)) {
+        pendingAlerts = null;
+        alertSeat = currentSeat;
+        alertKey = publicKey;
+        subscribed = enabled;
+        showAlerts();
+    }
     // Another phone joining must not clear a ballot or Speaker selection in progress.
     const key = JSON.stringify([view?.revision, seat, seat === undefined ? taken : null, enabled]);
     if (key === lastRender) return renderSecondaries(secondaries);
@@ -146,7 +215,6 @@ function render({view, taken, seat, scoring, secondaries = [], publicKey, alerts
     const selection = score && score.dataset.revision === scoring?.revision ? score.querySelector('select').value : '';
     controls.dataset.turn = view?.turn ?? '';
     controls.replaceChildren();
-    alerts.hidden = true;
     if (!view) {
         message.textContent = 'Waiting for the Table Operator to reconnect…';
         return;
@@ -161,7 +229,14 @@ function render({view, taken, seat, scoring, secondaries = [], publicKey, alerts
         });
         return;
     }
-    element('p', seats[seat].name + ' · ' + seats[seat].points + ' VP');
+    const identityLine = element('p', seats[seat].name + ' · ' + seats[seat].points + ' VP');
+    const icon = new Image(32, 32);
+    icon.src = seats[seat].icon;
+    icon.alt = '';
+    identityLine.prepend(icon, ' ');
+    if (!view.paused && view.next === seat) {
+        element('strong', phase === 'Agenda' ? 'You’re next to vote' : 'You’re up next').id = 'up-next';
+    }
     if (!view.paused && phase === 'Action') {
         const panel = element('div', '');
         panel.id = 'secondaries';
@@ -188,21 +263,13 @@ function render({view, taken, seat, scoring, secondaries = [], publicKey, alerts
         showScoring(scoring);
         controls.querySelector('#score select').value = selection;
     }
-    if (!publicKey) return;
-    alerts.hidden = false;
-    alerts.textContent = enabled ? 'Disable turn alerts' : 'Enable turn alerts';
-    alerts.onclick = async () => {
-        try {
-            if (enabled) return send({subscription: null});
-            if (await Notification.requestPermission() !== 'granted') throw Error();
-            const registration = await navigator.serviceWorker.register('/player-worker.js', {scope: '/player.html'});
-            await navigator.serviceWorker.ready;
-            const subscription = await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: publicKey});
-            send({subscription});
-        } catch {
-            feedback.textContent = 'Allow notifications over HTTPS. On iPhone, add this page to your Home Screen and open it there.';
-        }
-    };
+    if (!view.paused && seats[seat].canConvert) {
+        button('Convert to The Obsidian', () => {
+            if (confirm('Convert The Firmament to The Obsidian?')) {
+                send({move: {type: 'convert'}, revision: view.revision});
+            }
+        }).id = 'convert-firmament';
+    }
 }
 
 function connect() {
@@ -210,15 +277,23 @@ function connect() {
     socket.onopen = () => send({join: roomId, identity});
     socket.onmessage = event => {
         const msg = JSON.parse(event.data);
-        if (msg.error) feedback.textContent = msg.error;
-        else render(msg);
+        if (msg.error) {
+            pendingAlerts = null;
+            showAlerts();
+            feedback.textContent = msg.error;
+        } else render(msg);
     };
     socket.onclose = event => {
         lastRender = null;
         controls.replaceChildren();
-        alerts.hidden = true;
-        if (event.code === 4001) {
-            message.textContent = 'Room unavailable. Ask the Table Operator for a new link.';
+        pendingAlerts = null;
+        alertSeat = undefined;
+        showAlerts();
+        if (event.code === 4001 || event.code === 4002) {
+            adminLink.hidden = true;
+            message.textContent = event.code === 4002
+                ? 'Too many incorrect room codes. Try again in one minute.'
+                : 'Room unavailable. Check the room code or ask the Table Operator for a new link.';
             join.hidden = false;
         } else {
             message.textContent = 'Disconnected. Reconnecting…';
@@ -229,7 +304,19 @@ function connect() {
 
 join.onsubmit = event => {
     event.preventDefault();
-    location.hash = new URL(join.querySelector('input').value).hash;
+    const input = join.querySelector('input');
+    const url = URL.canParse(input.value) ? new URL(input.value) : null;
+    const code = roomCode(url ? url.hash : input.value);
+    if (!/^(?:[a-z]+-[a-z]+-[a-z]+|[a-f0-9]{48})$/.test(code)) {
+        feedback.textContent = 'Enter the three words shown by the Table Operator or paste the player link.';
+        input.focus();
+        return;
+    }
+    if (event.submitter?.value === 'admin') {
+        location.href = adminURL(code);
+        return;
+    }
+    location.hash = code;
     location.reload();
 };
 if (roomId) connect();

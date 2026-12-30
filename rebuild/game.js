@@ -2,7 +2,10 @@
 
 (() => {
     const storageKey = 'extracomputer.rebuild.game';
-    const tableDisplay = new URLSearchParams(location.search).get('view') === 'table';
+    const remoteTV = location.pathname === '/tv';
+    const params = new URLSearchParams(location.search);
+    const tableDisplay = remoteTV || params.get('view') === 'table';
+    const remoteAdmin = !tableDisplay && params.get('admin') === '1';
     const byId = id => document.getElementById(id);
     const setup = byId('setup');
     const draftImport = byId('draft-import');
@@ -19,7 +22,7 @@
     let reviewingDraft = false;
     let draftRequest;
 
-    const factions = new Map(factionList.flatMap((entry, index) => {
+    const startingFactions = new Map(factionList.flatMap((entry, index) => {
         if (index >= DS_FACTION && index !== DRAHN_FACTION) return [];
         const expansion = index >= TE_FACTION ? 'thundersEdge'
             : index >= POK_FACTION ? 'prophecyOfKings' : null;
@@ -33,6 +36,13 @@
             : 'rebuild/sheets/' + sheetName + (jpeg ? '.jpeg' : '.webp');
         return [[shortName, {name: entry[FACTION_NAME_EN], icon, emblem, portrait, expansion}]];
     }));
+    // Both sides share a seat. Only The Firmament can be drafted or selected in setup.
+    startingFactions.get('Firmament').name = 'The Firmament';
+    const factions = new Map(startingFactions);
+    const obsidianIcon = 'rebuild/emblems/obsidian.png';
+    factions.set('Obsidian', {name: 'The Obsidian', icon: obsidianIcon, emblem: obsidianIcon,
+        portrait: IMG_FOLDER + 'h_Obsidian.webp', expansion: 'thundersEdge'});
+
     // Local files already work offline. On secure web origins keep the app
     // and faction art available even if the host is unreachable next sitting.
     async function prepareOffline() {
@@ -185,23 +195,27 @@
         }
     }
 
-    let game = readGame();
+    let game = remoteTV || remoteAdmin ? newGame() : readGame();
+    let tvResult;
     reviewingDraft = isDraftReview(game);
-    const clocks = createClocks({tableDisplay, getGame: () => game, publish, storageKey, showError,
+    const clocks = createClocks({tableDisplay, remoteAdmin, getGame: () => game, publish, storageKey, showError,
         isFinished: () => Boolean(results.current())});
     const strategyPhase = createStrategyPhase({factions, tableDisplay, getGame: () => game, publish, clocks});
     const actionPhase = createActionPhase({factions, strategy: strategyPhase, tableDisplay, getGame: () => game, publish, clocks,
-        pendingSecondaries: () => room?.pendingSecondaries() ?? []});
+        claimedSeats: () => room?.claimedSeats() ?? []});
     const agendaPhase = createAgendaPhase({tableDisplay, factions, getGame: () => game, publish, clocks, seatName: strategyPhase.seatName});
     const statusPhase = createStatusPhase({tableDisplay, getGame: () => game, publish, clocks});
     const scoring = createScoring({tableDisplay, factions, getGame: () => game, seatName: strategyPhase.seatName,
         publish: () => reviewingDraft ? scoring.render() : publish()});
     const expedition = createExpedition({tableDisplay, factions, getGame: () => game, publish, seatName: strategyPhase.seatName});
     const results = createResults({tableDisplay, factions, seatColors, seatName: strategyPhase.seatName,
-        getGame: () => game, storeGame, snapshot: clocks.snapshot, refresh: renderGame, showError});
-    const room = tableDisplay ? null : window.createPlayerRoom?.({
+        remoteResult: remoteTV ? () => tvResult : null,
+        getGame: () => game, storeGame, snapshot: clocks.snapshot, refresh: renderGame, showError,
+        submitResult: remoteAdmin ? result => room?.edit(result.game, {winner: result.winner, date: result.date}) : null});
+    let room;
+    if (!tableDisplay && !remoteAdmin) room = window.createPlayerRoom?.({
         getGame: () => game, factions, strategy: strategyPhase, action: actionPhase, agenda: agendaPhase,
-        expedition, scoring, storeGame,
+        expedition, scoring, convertFirmament, applyAdminEdit,
     });
     let displayedMap;
 
@@ -218,10 +232,43 @@
 
     function publish() {
         if (reviewingDraft) return;
+        // The operator can finish entering replies while paused. Advance on Resume.
+        if (game.secondaryWait?.pending.length === 0 && game.clock.since !== null && actionPhase.updateWait()) return;
         recordPhase(game);
+        if (remoteAdmin) return room?.edit(game);
         storeGame(game);
+        room?.changed();
         byId('save-status').hidden = true;
         renderGame();
+    }
+
+    function loadAdminGame(state, result) {
+        for (const dialog of document.querySelectorAll('dialog[id][open]')) dialog.close();
+        game = state;
+        results.clearSelection();
+        if (result) results.accept({...result, game}, false);
+        renderGame();
+    }
+
+    function applyAdminEdit(state, result) {
+        if ((!result || game.id) && state?.id !== game.id) return false;
+        if (state?.phase === 'Setup' || !Array.isArray(state?.seats) ||
+            state.seats.length !== game.seats.length || !state.clock || results.current()) return false;
+        if (result && (!Number.isInteger(result.winner) || !state.seats[result.winner] ||
+            !Number.isSafeInteger(result.date) || state.clock.since !== null)) return false;
+        if (!storeGame(state)) return false;
+        const previous = game;
+        game = state;
+        if (result && !results.accept({...result, game})) {
+            game = previous;
+            storeGame(game);
+            return false;
+        }
+        if (!result) {
+            room.changed(previous);
+            loadAdminGame(state);
+        }
+        return true;
     }
 
     function setOptions(select, placeholder, options, selected) {
@@ -250,7 +297,7 @@
 
     function renderSetupSeats() {
         previewMap.updateSeats(game.seats);
-        const allowedFactions = [...factions].filter(([, faction]) =>
+        const allowedFactions = [...startingFactions].filter(([, faction]) =>
             !faction.expansion || game.expansions[faction.expansion]);
         const rows = game.seats.map((seat, index) => {
             const row = byId('seat-controls-template').content.firstElementChild.cloneNode(true);
@@ -305,16 +352,31 @@
         validateSeats();
     }
 
+    function convertFirmament(index, undo = false) {
+        const seat = game.seats[index];
+        if (tableDisplay || game.phase === 'Setup' || results.current() ||
+            seat?.faction !== (undo ? 'Obsidian' : 'Firmament')) return;
+        seat.faction = undo ? 'Firmament' : 'Obsidian';
+        // An election in progress stores choices and votes by name. Keep them together.
+        const vote = game.agenda;
+        if (vote?.mode === 'ElectPlayer') {
+            const rename = name => isFirmamentName(name) ? strategyPhase.seatName(seat) : name;
+            vote.outcomes = vote.outcomes.map(rename);
+            vote.ballots = vote.ballots.map(b => b && {...b, outcome: rename(b.outcome)});
+        }
+        publish();
+    }
+
     function renderGame() {
         const settingUp = game.phase === 'Setup';
         const currentResult = results.current();
-        room?.update(settingUp || Boolean(currentResult));
+        room?.update?.(settingUp || Boolean(currentResult), currentResult);
         const result = results.viewing();
         const showingResult = Boolean(result);
         setup.hidden = tableDisplay || !settingUp || showingResult;
         draftImport.hidden = setup.hidden;
         gameView.hidden = showingResult || (!tableDisplay && settingUp);
-        byId('new-game').hidden = tableDisplay || settingUp || (showingResult && result !== currentResult);
+        byId('new-game').hidden = tableDisplay || remoteAdmin || settingUp || (showingResult && result !== currentResult);
         byId('download-save').disabled = Boolean(currentResult);
         if (showingResult) {
             if (tableDisplay) {
@@ -328,11 +390,10 @@
         agendaPhase.render(game);
         actionPhase.render(game);
         statusPhase.render(game);
-        clocks.render();
         const totals = scoring.render();
         results.render(totals);
         const breakthroughs = expedition.render(game);
-        if (gameView.hidden) return;
+        if (gameView.hidden) return clocks.render();
 
         byId('round').textContent = 'Round ' + game.round;
         byId('phase').textContent = settingUp ? 'Setup' : game.phase + ' Phase';
@@ -352,7 +413,7 @@
                 icon.src = faction.icon;
                 icon.hidden = false;
             }
-            item.querySelector('.faction-name').textContent = faction?.name ?? 'Faction unassigned';
+            item.querySelector('.faction-name').append(factionLabel(faction?.name ?? 'Faction unassigned'));
             item.querySelector('.seat-vp').textContent = totals[index] + ' VP';
             const scores = (game.scores ?? []).filter(score => score.seat === index);
             const objectives = scores.filter(score => score.kind === 'public' || score.kind === 'secret');
@@ -376,14 +437,40 @@
                     details.append(separator);
                 }
                 details.append(detail);
+                return detail;
             }
             addDetail('player-name', seat.name?.trim());
             addDetail('seat-color', colors.get(seat.color));
             if (seat.color) item.style.setProperty('--seat-color', seatColors[seat.color]);
-            if (game.speaker === index) addDetail('speaker', 'Speaker', 'strong');
+            if (game.speaker === index) {
+                if (tableDisplay) {
+                    const speaker = document.createElement('strong');
+                    speaker.className = 'speaker';
+                    speaker.textContent = 'Speaker';
+                    item.querySelector('.seat-heading').before(speaker);
+                } else addDetail('speaker', 'Speaker', 'strong');
+            }
             if (game.passedSeats?.includes(index)) addDetail('seat-passed', 'Passed', 'strong');
             if (breakthroughs.includes(index)) addDetail('breakthrough', 'Breakthrough', 'strong');
+            if (game.phase === 'Action') {
+                const total = addDetail('action-total', '00:00:00', 'time');
+                total.dataset.seat = index;
+                total.title = 'Total Action time';
+                if (game.secondaryWait?.pending.includes(index)) total.classList.add('deciding');
+            }
             strategyPhase.renderSeatCards(item.querySelector('.seat-cards'), game, index);
+            if (!tableDisplay && !settingUp && ['Firmament', 'Obsidian'].includes(seat.faction)) {
+                const converted = seat.faction === 'Obsidian';
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.id = 'convert-firmament';
+                button.textContent = converted ? 'Undo conversion' : 'Convert to The Obsidian';
+                button.onclick = () => {
+                    convertFirmament(index, converted);
+                    byId('convert-firmament')?.focus();
+                };
+                details.parentElement.append(button);
+            }
             return item;
         });
         const seatList = byId('seats');
@@ -393,6 +480,7 @@
         }
         seatList.setAttribute('aria-label', showingInitiative ? 'Action initiative order' : 'Seats in clockwise order');
         seatList.replaceChildren(...seats);
+        clocks.render();
         const mapLayout = gameMap && game.map ? JSON.stringify([game.map, game.seats]) : '';
         if (gameMap && mapLayout !== displayedMap) {
             displayedMap = mapLayout;
@@ -435,7 +523,14 @@
         byId('phase').setAttribute('aria-live', 'polite');
         gameMapPanel.remove();
     } else {
-        byId('operator-header').hidden = false;
+        byId('operator-header').hidden = remoteAdmin;
+        if (remoteAdmin) {
+            byId('restore-save').hidden = true;
+            const playerView = byId('open-display');
+            playerView.textContent = 'Player view';
+            playerView.href = '/player.html' + location.hash;
+            playerView.removeAttribute('target');
+        }
         renderOperator();
 
         const menu = byId('game-menu');
@@ -515,7 +610,7 @@
             const status = byId('draft-status');
             status.textContent = 'Loading Draft Result…';
             try {
-                const draft = await tidraft.load(draftLink.value, factions, colors, request.signal);
+                const draft = await tidraft.load(draftLink.value, startingFactions, colors, request.signal);
                 if (request.signal.aborted) return;
                 suggestDraftColors(draft.seats);
                 const expansions = {...game.expansions};
@@ -610,6 +705,28 @@
         });
     }
 
+    if (remoteTV) {
+        if (!window.connectTableDisplay) return showError('Could not load the Table Display. Reload this page.');
+        window.connectTableDisplay((state, final) => {
+            game = state;
+            tvResult = final && {...final, game};
+            renderGame();
+        }, message => {
+            if (message) {
+                gameView.hidden = true;
+                for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+            }
+            showError(message);
+        });
+        return;
+    }
+
+    if (remoteAdmin) {
+        if (!window.createRoomAdmin) return showError('Could not load the room sign-in. Reload this page.');
+        room = window.createRoomAdmin({code: location.hash.slice(1), receive: loadAdminGame, showError});
+        return;
+    }
+
     let showingDemo = false;
     window.addEventListener('storage', event => {
         if (showingDemo) return;
@@ -617,6 +734,7 @@
         const saved = readGame();
         if (reviewingDraft && saved.phase === 'Setup') return;
         game = saved;
+        room?.changed();
         if (!tableDisplay) {
             reviewingDraft = isDraftReview(game);
             if (game.phase !== 'Setup') {
@@ -627,7 +745,6 @@
         renderGame();
     });
     // Local, read-only Table design comparison.
-    const params = new URLSearchParams(location.search);
     if (tableDisplay && params.has('variant') &&
         (location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))) {
         const script = document.createElement('script');

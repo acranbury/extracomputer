@@ -14,7 +14,7 @@ The person currently entering game information on the laptop. Anyone at the tabl
 The outcome that the table agrees to play by when resolving a rules question or exception.
 
 **Turn Clock**:
-The elapsed time for the current turn.
+The elapsed time for the current Strategy pick or, during Action, the active player’s cumulative time across all Action turns and extra secondary decisions.
 
 **Game Clock**:
 The total elapsed play time for the game, carried across sittings.

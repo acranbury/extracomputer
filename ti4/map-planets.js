@@ -146,7 +146,7 @@ const factionMapHomes = {
     Creuss: ["51"], L1z1x: ["6"], Mentak: ["2"], Naalu: ["9"], Nekro: ["8"], Sardak: ["13"],
     Jol: ["12"], Winnu: ["7"], Xxcha: ["14"], Yin: ["3"], Yssaril: ["15"], Argent: ["58"],
     Empyrean: ["56"], Mahact: ["52"], Naaz: ["57"], Nomad: ["53"], Titans: ["55"], Vuil: ["54"],
-    Bastion: ["92"], "Ral Nel": ["93"], Crimson: ["118"], Deepwrought: ["95"], Firmament: ["96a"]
+    Bastion: ["92"], "Ral Nel": ["93"], Crimson: ["118"], Deepwrought: ["95"], Firmament: ["96a"], Obsidian: ["96b"]
 };
 let gameMapString = "";
 let gameMapTiles = null;

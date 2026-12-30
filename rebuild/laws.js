@@ -27,6 +27,11 @@ function lawLabels(active, short = false) {
     });
 }
 
+// Before conversion was tracked, elections used the combined faction name.
+function isFirmamentName(name) {
+    return ['The Firmament', 'The Obsidian', 'The Firmament/Obsidian'].includes(name);
+}
+
 function createLawReference({seatName, factions, tableDisplay}) {
     const button = document.getElementById('show-laws');
     const dialog = document.getElementById('laws-dialog');
@@ -98,16 +103,17 @@ function createLawReference({seatName, factions, tableDisplay}) {
             const {outcome} = law.ruling;
             const item = textElement('li', law.name);
             if (tableDisplay && law.mode === 'ForAgainst' && outcome === 'For') return item;
-            const seat = compactSummary && law.mode === 'ElectPlayer' && game.seats.find(seat => seatName(seat) === outcome);
+            const seat = law.mode === 'ElectPlayer' && game.seats.find(seat => seatName(seat) === outcome ||
+                (isFirmamentName(outcome) && isFirmamentName(seatName(seat))));
             const faction = seat && factions.get(seat.faction);
-            if (faction) {
+            if (compactSummary && faction) {
                 const logo = document.createElement('img');
                 logo.className = 'faction-icon';
                 logo.src = faction.icon;
-                logo.alt = logo.title = outcome;
+                logo.alt = logo.title = faction.name;
                 item.append(' ', logo);
             } else {
-                item.append(' · ' + outcome);
+                item.append(' · ' + (faction?.name ?? outcome));
             }
             return item;
         }));

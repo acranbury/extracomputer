@@ -41,9 +41,12 @@ try {
     const factions = ['Arborec', 'Federation of Sol', 'Argent Flight', 'Last Bastion',
         'The Nomad', 'The Ral Nel Consortium'];
     const colors = ['Red', 'Blue', 'Green', 'Purple', 'Yellow', 'Pink'];
+    const readClocks = `['#turn-clock', '#game-clock'].map(id => document.querySelector(id)).map(clock =>
+        clock.textContent.split(':').reduce((seconds, unit) => seconds * 60 + Number(unit), 0))`;
     const readSeats = `[...document.querySelectorAll('#seats li')].map(seat => ({
         faction: seat.querySelector('.faction-name').textContent,
-        details: seat.querySelector('.seat-details').textContent,
+        details: seat.querySelector('.seat-details').textContent.replace(/ · [0-9]+:[0-9]+:[0-9]+$/, '')
+            .replace(' · Speaker', '') + (seat.querySelector('.speaker') ? ' · Speaker' : ''),
     }))`;
     const readCards = `[...document.querySelectorAll('#seats li')].map(seat =>
         [...seat.querySelectorAll('.seat-cards span')].map(card => card.textContent))`;
@@ -57,6 +60,22 @@ try {
     const displaySize = (width, height) => display.send('Emulation.setDeviceMetricsOverride', {
         width, height, deviceScaleFactor: 1, mobile: false,
     });
+    const splitFactionWords = `(() => {
+        const split = [];
+        const range = document.createRange();
+        for (const label of document.querySelectorAll('.faction-name, #current-faction, #next-faction, #strategy-board span')) {
+            const nodes = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+            while (nodes.nextNode()) {
+                const node = nodes.currentNode;
+                for (const match of node.data.matchAll(/Ral Nel|[^ ]+/g)) {
+                    range.setStart(node, match.index);
+                    range.setEnd(node, match.index + match[0].length);
+                    if (new Set([...range.getClientRects()].map(rect => rect.top)).size > 1) split.push(match[0]);
+                }
+            }
+        }
+        return split;
+    })()`;
     const readEqualSeatSizes = `(() => {
         const seats = [...document.querySelectorAll('#seats li')].map(seat => seat.getBoundingClientRect());
         return seats.every(seat => Math.abs(seat.width - seats[0].width) < 1 &&
@@ -718,6 +737,7 @@ try {
                 assert.deepEqual(tv.errors, []);
                 return;
             }
+            assert.equal(await laptop.run('document.querySelector("#convert-firmament").textContent'), 'Undo conversion');
             await laptop.run('document.querySelector("#undo-action").click()');
             await waitFor(async () => (await tv.run(readCues))[0] === expected.seats[0].faction, 'restored pass undo');
             await laptop.run('document.querySelector("#pass-action-turn").click()');
@@ -746,9 +766,14 @@ try {
                     const passed = seat.querySelector('.seat-passed');
                     const text = document.createRange();
                     text.selectNodeContents(passed);
-                    return text.getClientRects().length === 1 &&
+                    const speaker = seat.querySelector('.speaker').getBoundingClientRect();
+                    const name = seat.querySelector('.faction-name').getBoundingClientRect();
+                    const clock = seat.querySelector('.action-total').getBoundingClientRect();
+                    return speaker.height > 0 && speaker.top >= seat.getBoundingClientRect().top &&
+                        speaker.bottom <= name.top && name.bottom <= clock.top &&
+                        text.getClientRects().length === 1 &&
                         passed.getBoundingClientRect().right <= seat.querySelector('.score-marks').getBoundingClientRect().left;
-                })()`), 'Passed fits beside the Speaker and score marks at ' + width);
+                })()`), 'Speaker above the faction, clock and Passed beside the score marks at ' + width);
             }
             // Stress the shared display with a full public deck and six scorers per objective.
             await laptop.run(`{
@@ -834,8 +859,9 @@ try {
     };
 
     for (const count of [4, 5, 6]) {
-        const assignments = factions.slice(0, count);
-        if (count === 6) assignments[4] = 'Naalu Collective';
+        const assignments = count === 6 ? ['The Ral Nel Consortium', 'Deepwrought Scholarate',
+            'Universities of Jol-Nar', 'Mahact Gene-Sorcerers', 'Naalu Collective', 'Naaz-Rokha Alliance']
+            : factions.slice(0, count);
         const readClockwiseCards = `${JSON.stringify(assignments)}.map(faction => {
             const row = [...document.querySelectorAll('#seats li')].find(seat =>
                 seat.querySelector('.faction-name').textContent === faction);
@@ -1010,6 +1036,7 @@ try {
         assert.deepEqual(await operator.run(readInitiative), expectedOrder);
         assert.ok(await display.run('document.querySelector("#strategy-board").getBoundingClientRect().bottom <= innerHeight'),
             'the review and assigned cards fit on a 1080p Table Display');
+        assert.deepEqual(await display.run(splitFactionWords), [], 'whole words on the strategy board');
         const reviewedCards = await operator.run(readCards);
         await operator.run('document.querySelector("#start-action").click()');
         if (count === 4) await reopenDisplay();
@@ -1035,6 +1062,17 @@ try {
         await displaySize(1920, 1080);
 
         if (count === 6) {
+            for (const page of [operator, display]) {
+                await page.run(`document.querySelectorAll('.seat-vp').forEach(el => el.textContent = '10 VP')`);
+                for (const width of [280, 320, 390, 580, 960, 1280, 1920]) {
+                    await page.send('Emulation.setDeviceMetricsOverride', {width, height: 900, deviceScaleFactor: 1, mobile: false});
+                    assert.deepEqual(await page.run(splitFactionWords), [], 'whole faction words at ' + width);
+                    assert.ok(await page.run(`[...document.querySelectorAll('.seat-heading')].every(el =>
+                        el.scrollWidth <= el.clientWidth + 1)`), 'names and VP fit at ' + width);
+                }
+                await page.run(`document.querySelectorAll('.seat-vp').forEach(el => el.textContent = '0 VP')`);
+            }
+            await operator.send('Emulation.clearDeviceMetricsOverride');
             for (const [width, height] of tvSizes) {
                 await displaySize(width, height);
                 if (width === 3840) {
@@ -1091,8 +1129,6 @@ try {
                 ['2 Diplomacy · Played', '5 Trade']), 'undo corrected only the most recent card');
             await click('#action-card-5');
 
-            const readClocks = `['#turn-clock', '#game-clock'].map(id => document.querySelector(id)).map(clock =>
-                clock.textContent.split(':').reduce((seconds, unit) => seconds * 60 + Number(unit), 0))`;
             const isPaused = 'document.querySelector("#clocks-paused")?.hidden === false';
             assert.equal(await display.run('document.querySelector("#toggle-clocks").hidden'), true);
             await waitFor(async () => (await display.run(readClocks))[0] >= 1, 'running Turn Clock');
@@ -1240,10 +1276,13 @@ try {
             await click(pass);
             await waitForCues(arborec, null);
             assert.equal(await display.run('getComputedStyle(document.querySelector("#next-cue")).display'), 'none');
+            await waitFor(async () => (await display.run(readClocks))[0] >= 1, 'elapsed solo turn');
+            const soloTotal = (await display.run(readClocks))[0];
             const priorTurn = await display.run(readTurn);
             await click(endTurn);
             await waitFor(async () => (await display.run(readTurn)) !== priorTurn, 'the last eligible faction started another turn');
             assert.deepEqual(await display.run(readCues), [arborec, null]);
+            assert.ok((await display.run(readClocks))[0] >= soloTotal, 'solo turns keep accumulated time');
             const prePass = {
                 seats: await display.run(readSeats), cards: await display.run(readCards), turn: await display.run(readTurn),
             };
@@ -1401,8 +1440,8 @@ try {
         }
         await operator.run(enter('#name-1', 'Reviewed name'));
         names[0] = 'Reviewed name';
-        await operator.run(choose('#faction-1', 'Clan of Saar'));
-        assignments[0] = 'Clan of Saar';
+        assignments[0] = count === 6 ? 'The Firmament' : 'Clan of Saar';
+        await operator.run(choose('#faction-1', assignments[0]));
         await inspectTile(sliceTile);
         if (count === 4) {
             await operator.run(enter(selectedTile, '109'));
@@ -1529,8 +1568,25 @@ try {
             await click('#score-history button');
             await click('#remove-score');
             await click('#history-dialog form button');
+            await click('#convert-firmament');
+            await waitFor(() => display.run('document.querySelector("#current-faction").textContent === "The Obsidian"'),
+                'offline conversion on the Table Display');
+            assert.ok(await operator.run(`document.querySelector('#game-map img[src$="obsidian.png"]') !== null`));
             await click('#action-card-1');
+            assert.equal(await operator.run('document.querySelectorAll("#secondary-summary > div").length'), 5);
+            await click('#wait-all-1');
+            await click('#secondary-1-0-Follow');
+            await click('#secondary-1-0-Decline');
             await click('#pass-action-turn');
+            await waitFor(() => display.run('document.querySelectorAll(".action-total.deciding").length === 4'),
+                'unanswered seats timed without player devices');
+            const activeTotal = await display.run(readClocks);
+            await waitFor(() => display.run('document.querySelector(".deciding").textContent !== "00:00:00"'),
+                'live secondary time');
+            assert.equal((await display.run(readClocks))[0], activeTotal[0]);
+            for (const seat of [2, 3, 4, 5]) await click('#secondary-1-' + seat + '-Follow');
+            assert.equal(await operator.run('document.querySelector("#secondary-summary").hidden'), true);
+            assert.ok((await operator.run(readClocks))[0] >= 1, 'next player starts with their secondary time');
             await waitFor(async () => (await display.run(readSeats)).some(seat => seat.details.includes('Passed')),
                 'a pass on the widescreen display after draft import');
             for (const [width, height] of tvSizes) {
@@ -1540,6 +1596,14 @@ try {
                 });
             }
             await testPortableSave();
+            await operator.send("Page.navigate", {url: "about:blank"});
+            await waitFor(() => operator.run("location.href === 'about:blank'"), "operator closed");
+            await operator.send("Page.navigate", {url: appUrl});
+            await waitFor(() => operator.run('!!document.querySelector("#action-card-2")'), "next card after reload");
+            await click('#action-card-2');
+            assert.equal(await operator.run('document.querySelector("#wait-all-2").checked'), true);
+            await click('#wait-all-2');
+            await click('#action-card-2');
             for (let i = 1; i < count; i++) await click('#pass-action-turn');
             await waitForPhase('Status');
             await waitFor(async () => (await display.run(readStatus))[0]?.current, 'Status scoring after draft import');

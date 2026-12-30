@@ -5,9 +5,13 @@ Live version:
 
 https://saturnnitrik.github.io/extracomputer/extracomputer
 
-## Self-hosted player devices
+## Self-hosted player devices and TV
 
-[Run the rebuild with Docker Compose](docs/self-hosting.md) to let players scan a QR code, claim a seat, pick and play strategy cards, follow or decline secondaries, take turns, claim expedition slices, score VP and vote from their phones. Optional Web Push alerts cover Action and Agenda. The operator laptop keeps the save and must stay open for player input.
+[Run the rebuild with Docker Compose](docs/self-hosting.md) to let players scan a QR code, claim a seat, pick and play strategy cards, follow or decline secondaries, take turns, claim expedition slices, score VP and vote from their phones. Optional Web Push alerts tell players when they’re up next and when it’s their turn during Action and Agenda voting. The operator laptop keeps the save and must stay open for player input.
+
+Each table can open its own room. The room generates an admin key for other devices that need to edit the live game.
+
+For a TV with its own browser, start the game and open a room under **Game → Player devices & TV**. Open the read-only **Table Display** link on the TV, or visit [`/tv` on your server](docs/self-hosting.md#table-display-on-a-tv-browser) and enter the four-digit TV code. Keep the laptop tab open. No player devices are required.
 
 The [self-hosted Game Archive](docs/self-hosting.md#game-archive) keeps completed games in SQLite. Use **Share recap** or **QR code** after victory to give the table a read-only link. Open **Game → Game Archive** to find past games or export the archive.
 
@@ -35,6 +39,8 @@ During Strategy, select a card for the faction shown as **Picking**. Use **Corre
 
 During Action, record each strategy card played and select **End turn** or **Pass**. Select **Mark 3 Politics played** and choose the Speaker to record the play. **Correct Action Phase** lets you change initiative, the active faction, or who has passed. You can also correct a played card for any faction without changing whose turn it is. **Undo** reverses the latest Action change, including a final pass that opened Status.
 
+With Thunder’s Edge, choose **The Firmament** during setup. When the faction converts, select **Convert to The Obsidian** under its seat on the laptop or on that player’s device. The name and symbol change across the table while the player keeps their seat, cards, VP and time. Use **Undo conversion** on the laptop to correct a mistake.
+
 After the last pass, check off the physical **Status** steps on the laptop. Use **Score VP** for scoring. **Record next public objective** completes the reveal step when you enter the card. If there is no card, select **No objective to reveal**. The TV highlights the first unfinished step.
 
 Check **Custodians token removed from Mecatol Rex** during Action or Status when that happens on the board. This enables Agenda for the rest of the game. Record any VP separately. After completing the checklist, start Agenda if enabled or go straight to the next round. During Agenda, enter the card drawn. Known cards supply their voting options automatically. For planet elections, record votes for planets currently controlled by a player. For **Covert Legislation**, use the options announced by the Speaker.
@@ -45,7 +51,11 @@ When confirming the outcome, **Enact as law** is checked automatically for elect
 
 With Thunder’s Edge enabled, enter an optional **Galactic Event** during setup. Open **Expedition**, select a wedge on the wheel and choose the faction on the laptop. Its symbol appears on the outer rim. Use **Breakthrough from another source** for gains outside the expedition. Older saves use the [rulebook](https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf#page=8) order for slices 1–6 (resources, action cards, influence, secret objective, technology specialty planet, trade goods). The first claim grants the faction’s Breakthrough. While The Fracture is out, resolve each pending die roll in the expedition view. Changing a claimant records the corrected slice assignment and preserves Breakthroughs already recorded.
 
-The **Game Clock** starts with **Start game**. The **Turn Clock** resets for each strategy pick and Action turn, including consecutive turns by the last eligible faction. With player devices, **End turn** freezes that clock until all claimed seats answer outstanding secondaries. Each player’s extra decision time counts toward their Action total and average without adding a turn. Use **Pause** on the laptop to stop both clocks during a break. **Resume** continues from the saved times.
+The **Game Clock** starts with **Start game**. The **Turn Clock** shows the time for each Strategy pick. During Action, **Total** shows the active player’s cumulative Action time across all rounds. Each seat also shows its own running total on the laptop and Table Display. Use **Pause** during a break and **Resume** to continue.
+
+Mark the active player’s strategy card played to see its secondary on the laptop. Choose **Follow** or **Decline** for each other player, even without player devices. Select an answer again to clear it. To time everyone, check **Wait for all seats** before selecting **End turn** or **Pass**. The operator’s browser remembers this choice for future cards and games. With the box unchecked, only seats claimed on player devices need to answer.
+
+While waiting, the active player’s total freezes. Each waiting player’s total increases until they answer. The last reply advances the turn. Extra decision time counts toward each player’s Action total and average without adding a turn. Choose **Resume active turn** if the active player still has actions to resolve.
 
 The browser saves the game automatically. Closing or reloading the operator tab pauses both clocks. Reopen the same address in the same browser profile, open the Table Display if needed, and select **Resume**. A game saved before clocks were added starts paused at zero.
 

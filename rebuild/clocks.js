@@ -7,13 +7,14 @@ function formatPlayTime(ms) {
 }
 
 // The operator owns the running interval. The display only reads it.
-function createClocks({tableDisplay, getGame, publish, storageKey, showError, isFinished}) {
+function createClocks({tableDisplay, remoteAdmin, getGame, publish, storageKey, showError, isFinished}) {
     const heartbeatKey = storageKey + '.lastTick';
     const panel = document.getElementById('clocks');
     const toggle = document.getElementById('toggle-clocks');
     const paused = document.getElementById('clocks-paused');
     const turnTime = document.getElementById('turn-clock');
     const gameTime = document.getElementById('game-clock');
+    let totals = [];
     let lastTick = 0;
 
     function elapsed(clock, now) {
@@ -72,14 +73,25 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError, is
         toggle.textContent = stopped ? 'Resume' : 'Pause';
         paused.hidden = !stopped;
         turnTime.parentElement.hidden = game.phase !== 'Action' && game.phase !== 'Strategy';
+        document.getElementById('clock-label').textContent = game.phase === 'Action' ? 'Total' : 'Pick';
+        totals = document.querySelectorAll('#seats .action-total');
         paint();
     }
 
     function paint() {
-        const {clock, secondaryWait} = getGame();
+        const {clock, secondaryWait, actionTiming, activeSeat, phase} = getGame();
         if (!clock) return;
         const delta = elapsed(clock, Date.now());
-        turnTime.textContent = formatPlayTime(clock.turnMs + (secondaryWait ? 0 : delta));
+        const turn = clock.turnMs + (secondaryWait ? 0 : delta);
+        function total(seat) {
+            const live = seat === activeSeat ? turn : secondaryWait?.pending.includes(seat) ? delta : 0;
+            return formatPlayTime((actionTiming?.[seat].ms ?? 0) + live);
+        }
+        turnTime.textContent = phase === 'Action' ? total(activeSeat) : formatPlayTime(turn);
+        for (const timer of totals) {
+            const value = total(Number(timer.dataset.seat));
+            if (timer.textContent !== value) timer.textContent = value;
+        }
         gameTime.textContent = formatPlayTime(clock.gameMs + delta);
     }
 
@@ -91,7 +103,7 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError, is
             publish();
         });
 
-        window.addEventListener('pagehide', pause);
+        if (!remoteAdmin) window.addEventListener('pagehide', pause);
     }
 
     function recover() {
@@ -116,7 +128,7 @@ function createClocks({tableDisplay, getGame, publish, storageKey, showError, is
         const {clock} = getGame();
         if (!clock || clock.since === null || isFinished()) return;
         const now = Date.now();
-        if (!tableDisplay && now - lastTick >= 1000) {
+        if (!tableDisplay && !remoteAdmin && now - lastTick >= 1000) {
             lastTick = now;
             try {
                 localStorage.setItem(heartbeatKey, String(now));
